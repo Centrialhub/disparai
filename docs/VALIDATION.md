@@ -32,3 +32,5 @@ A transferência humana testada cobre o estado no banco e compare-and-swap. Não
 ## Automação administrativa preparada
 
 O comando `supabase:setup` está pronto e foi executado em modo plano, sem acesso de escrita remoto. Nove testes de orquestração passaram com a API simulada: proteção do destino, nome do projeto, recusa de estrutura existente, falta de credencial, falhas HTTP, resultado incerto sem retry e exigência de 30 tabelas com RLS. Isso não comprova a instalação remota, que segue pendente do segredo administrativo.
+
+O ambiente foi publicado e restaurado na mesma versão publicada. A URL e chave pública continuam disponíveis, mas não há binding HTTP de credencial administrativa ativo. A automação aceita agora `DISPARAI_SUPABASE_ADMIN_TOKEN` como variável privada direta. Dez testes de orquestração passaram, incluindo a garantia de que nenhuma variável VITE é usada como credencial administrativa. A criação remota das tabelas continua pendente.

@@ -8,6 +8,14 @@ const expectedTables = [
   ...setupSql.matchAll(/create table public\.(\w+)\s*\(/g),
 ].map((match) => match[1]);
 
+export function adminTokenFromEnvironment(environment) {
+  return (
+    environment.DISPARAI_SUPABASE_ADMIN_TOKEN?.trim() ||
+    environment.SUPABASE_ACCESS_TOKEN?.trim() ||
+    undefined
+  );
+}
+
 export async function provisionSupabase({
   apply = false,
   token,
@@ -21,7 +29,7 @@ export async function provisionSupabase({
   if (!apply) return plan;
   if (!token?.trim())
     throw new Error(
-      "Falta SUPABASE_ACCESS_TOKEN no ambiente seguro. A chave publica nao permite administrar o banco.",
+      "Falta DISPARAI_SUPABASE_ADMIN_TOKEN (ou SUPABASE_ACCESS_TOKEN) no ambiente seguro. A chave publica nao permite administrar o banco.",
     );
 
   async function request(
@@ -141,7 +149,7 @@ if (
       );
     const result = await provisionSupabase({
       apply: args.includes("--apply"),
-      token: process.env.SUPABASE_ACCESS_TOKEN,
+      token: adminTokenFromEnvironment(process.env),
     });
     console.log(JSON.stringify(result));
   } catch (error) {

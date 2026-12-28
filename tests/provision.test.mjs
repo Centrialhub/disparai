@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   PROJECT_REF,
   provisionSupabase,
+  adminTokenFromEnvironment,
 } from "../scripts/provision-supabase.mjs";
 const project = {
   ref: PROJECT_REF,
@@ -147,4 +148,22 @@ test("nao anuncia sucesso com RLS incompleto", async () => {
     /nao confirmou/,
   );
   assert.equal(api.calls.length, 4);
+});
+
+test("credencial administrativa privada tem precedencia e nunca usa chave VITE", () => {
+  assert.equal(
+    adminTokenFromEnvironment({
+      DISPARAI_SUPABASE_ADMIN_TOKEN: "private-unit-test",
+      SUPABASE_ACCESS_TOKEN: "legacy-unit-test",
+    }),
+    "private-unit-test",
+  );
+  assert.equal(
+    adminTokenFromEnvironment({ SUPABASE_ACCESS_TOKEN: "legacy-unit-test" }),
+    "legacy-unit-test",
+  );
+  assert.equal(
+    adminTokenFromEnvironment({ VITE_SUPABASE_ANON_KEY: "public-unit-test" }),
+    undefined,
+  );
 });
