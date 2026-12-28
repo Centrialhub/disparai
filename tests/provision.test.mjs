@@ -167,3 +167,18 @@ test("credencial administrativa privada tem precedencia e nunca usa chave VITE",
     undefined,
   );
 });
+
+test("verificacao de banco existente usa somente leituras e nao envia parametros a API beta", async () => {
+  const api = fakeApi([project, [{ tables: 30, protected: 30 }]]);
+  const result = await provisionSupabase({
+    verify: true,
+    token: "unit-test-only",
+    fetchImpl: api.fetchImpl,
+  });
+  assert.equal(result.mode, "verify");
+  assert.equal(result.verified, true);
+  assert.equal(api.calls.length, 2);
+  assert.equal(api.calls[1].body.read_only, true);
+  assert.equal(api.calls[1].body.parameters, undefined);
+  assert.ok(api.calls[1].body.query.includes("'organizations'"));
+});

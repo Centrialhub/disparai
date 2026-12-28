@@ -5,8 +5,12 @@ export const PROJECT_REF = "benxvkkscvnouuosdtyx";
 const API_ORIGIN = "https://api.supabase.com";
 const setupSql = buildSetupSql();
 const expectedTables = [
-  ...setupSql.matchAll(/create table public\.(\w+)\s*\(/g),
-].map((match) => match[1]);
+  ...new Set(
+    [...setupSql.matchAll(/create table public\.(\w+)\s*\(/g)].map(
+      (match) => match[1],
+    ),
+  ),
+];
 
 export function adminTokenFromEnvironment(environment) {
   return (
@@ -18,15 +22,16 @@ export function adminTokenFromEnvironment(environment) {
 
 export async function provisionSupabase({
   apply = false,
+  verify = false,
   token,
   fetchImpl = globalThis.fetch,
 } = {}) {
   const plan = {
     project: PROJECT_REF,
-    mode: apply ? "apply" : "plan",
+    mode: apply ? "apply" : verify ? "verify" : "plan",
     tables: expectedTables.length,
   };
-  if (!apply) return plan;
+  if (!apply && !verify) return plan;
   if (!token?.trim())
     throw new Error(
       "Falta DISPARAI_SUPABASE_ADMIN_TOKEN (ou SUPABASE_ACCESS_TOKEN) no ambiente seguro. A chave publica nao permite administrar o banco.",
@@ -59,7 +64,7 @@ export async function provisionSupabase({
       throw new Error(
         mutation
           ? `Instalacao nao confirmada (HTTP ${response.status}). Confira o banco antes de repetir.`
-          : `Acesso administrativo recusado (HTTP ${response.status}). Verifique a conexao e as permissoes do token.`,
+          : `Operacao administrativa falhou (HTTP ${response.status}). Verifique o estado do projeto e as permissoes.`,
       );
     }
     try {
@@ -101,26 +106,32 @@ export async function provisionSupabase({
       "O projeto DISPARAI nao esta pronto. Nenhuma alteracao foi feita.",
     );
 
-  const preflight = await query(
-    "select to_regclass('public.organizations')::text as existing",
-  );
-  if (
-    !Array.isArray(preflight) ||
-    preflight.length !== 1 ||
-    !Object.hasOwn(preflight[0], "existing")
-  )
-    throw new Error(
-      "Nao foi possivel verificar o estado inicial. Nenhuma alteracao foi feita.",
+  if (apply) {
+    const preflight = await query(
+      "select to_regclass('public.organizations')::text as existing",
     );
-  if (preflight[0].existing !== null)
-    throw new Error(
-      "A estrutura ja existe. A instalacao foi interrompida para preservar os dados.",
-    );
+    if (
+      !Array.isArray(preflight) ||
+      preflight.length !== 1 ||
+      !Object.hasOwn(preflight[0], "existing")
+    )
+      throw new Error(
+        "Nao foi possivel verificar o estado inicial. Nenhuma alteracao foi feita.",
+      );
+    if (preflight[0].existing !== null)
+      throw new Error(
+        "A estrutura ja existe. A instalacao foi interrompida para preservar os dados.",
+      );
 
-  await query(setupSql, { readOnly: false, mutation: true });
+    await query(setupSql, { readOnly: false, mutation: true });
+  }
+  if (!expectedTables.every((name) => /^[a-z_]+$/.test(name)))
+    throw new Error("Nome de tabela invalido nas migrations.");
+  const tableNames = expectedTables.map((name) => "'" + name + "'").join(",");
+  // Management API read-only queries fail when its wrapper is prepared with parameters.
+  // These identifiers come only from repository migrations and are strictly validated above.
   const verification = await query(
-    "select count(*)::int as tables, count(*) filter (where c.relrowsecurity)::int as protected from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relname=any($1::text[])",
-    { parameters: [expectedTables] },
+    `select count(*)::int as tables, count(*) filter (where c.relrowsecurity)::int as protected from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relname in (${tableNames})`,
   );
   if (
     !Array.isArray(verification) ||
@@ -143,12 +154,13 @@ if (
 ) {
   try {
     const args = process.argv.slice(2);
-    if (args.some((arg) => !["--apply", "--plan"].includes(arg)))
+    if (args.some((arg) => !["--apply", "--plan", "--verify"].includes(arg)))
       throw new Error(
-        "Use somente --plan ou --apply. O projeto de destino e fixo.",
+        "Use --plan, --verify ou --apply. O projeto de destino e fixo.",
       );
     const result = await provisionSupabase({
       apply: args.includes("--apply"),
+      verify: args.includes("--verify"),
       token: adminTokenFromEnvironment(process.env),
     });
     console.log(JSON.stringify(result));

@@ -38,3 +38,9 @@ Os buckets locais limitam documentos a 10 MB e mídias a 16 MB e são privados. 
 ## API administrativa da instalação
 
 Contrato oficial consultado: https://github.com/supabase/supabase/blob/master/apps/docs/spec/api_v1_openapi.json. Foram verificados GET `/v1/projects/{ref}` e POST `/v1/projects/{ref}/database/query`, os campos `query`, `parameters`, `read_only` e `disable_statement_timeout`, a autenticação Bearer e a marcação Beta/experimental do endpoint SQL. Nenhum endpoint administrativo foi inferido de chaves públicas ou de sessões do navegador.
+
+## Histórico de migrations
+
+A definição de supabase_migrations.schema_migrations foi conferida na fonte oficial https://github.com/supabase/cli/blob/develop/apps/cli/src/command-internal/migration-history.ts: version text primary key, statements text[] e name text. O gerador mantém esse histórico junto da instalação inicial.
+
+Na consulta real à Management API, o wrapper read_only retornou erro de prepared statement quando recebeu parameters. A verificação usa nomes constantes derivados das migrations, validados por uma expressão estrita, sem interpolar entrada do usuário, e foi confirmada remotamente.

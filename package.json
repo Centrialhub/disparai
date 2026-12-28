@@ -20,7 +20,8 @@
     "test:edge": "deno test --allow-env supabase/functions/gateway/index_test.ts",
     "db:bundle": "node scripts/bundle-db.mjs",
     "supabase:setup": "node --use-env-proxy scripts/provision-supabase.mjs",
-    "test:provision": "node --test tests/provision.test.mjs"
+    "test:provision": "node --test tests/provision.test.mjs tests/backend.test.mjs",
+    "supabase:backend": "node --use-env-proxy scripts/configure-supabase-backend.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^6.0.1",

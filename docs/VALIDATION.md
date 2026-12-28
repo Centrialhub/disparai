@@ -1,36 +1,27 @@
-# Validação da primeira entrega
+# Validação atual
 
-| Verificação executada        | Resultado                                                                                                                                                                                                |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| npm ci com package-lock.json | Instalação reproduzível no ambiente                                                                                                                                                                      |
-| ESLint                       | Passou                                                                                                                                                                                                   |
-| TypeScript do frontend       | Passou                                                                                                                                                                                                   |
-| Build Vite de produção       | Passou                                                                                                                                                                                                   |
-| Testes Vitest                | 33 passaram: telefones, duplicados, validação de destinos, versão Graph explícita e proteção de credenciais                                                                                              |
-| Deno check da Edge Function  | Passou                                                                                                                                                                                                   |
-| Testes Deno do gateway       | 7 passaram: métodos, CORS, sessão exigida, validação de ação, papel e empresa; Auth/Data API simulados, sem chamadas externas                                                                            |
-| PostgreSQL 17 descartável    | 36 verificações passaram, incluindo migrations, RLS, permissões, FK multiempresa, fila idempotente, concorrência entre sessões, pausa, opt-out, Storage, snapshots de templates, agrupamentos e exclusão |
-| Playwright com Chromium      | 4 passaram: navegação, importação CSV, tema persistente, viewport móvel e rotas dos módulos                                                                                                              |
-| Servidor de desenvolvimento  | HTTP 200 no loopback e IP de rede do ambiente, com entrypoint da aplicação                                                                                                                               |
+O Supabase real do projeto **DISPARAI** foi instalado e conferido. O backend está publicado; integrações Evolution/Meta e publicação Vercel ainda não foram homologadas.
 
-Os testes de concorrência usam conexões PostgreSQL independentes. Não são Promises em um banco serializado em memória. Auth/Storage dos testes SQL são um bootstrap de schemas/papéis, sem um serviço Supabase remoto.
+| Verificação executada                 | Resultado                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| ESLint, TypeScript e build Vite       | Passaram                                                                                     |
+| Vitest                                | 33 testes passaram                                                                           |
+| Orquestração administrativa Node      | 15 testes passaram, com API simulada                                                         |
+| Deno do gateway                       | 7 testes passaram, com Auth/Data API simulados                                               |
+| PostgreSQL 17 descartável             | 36 verificações passaram; concorrência usa sessões independentes                             |
+| Playwright                            | 4 testes passaram no modo sem configuração                                                   |
+| Bundle de deploy Edge                 | Deno check passou                                                                            |
+| Supabase real                         | 30 tabelas com RLS; 45 políticas públicas; 3 políticas Storage; dois buckets privados        |
+| Isolamento remoto                     | Teste SQL transacional passou; fixtures e usuários temporários foram revertidos              |
+| Função gateway real                   | ACTIVE v1; requisições sem sessão e com sessão inválida retornaram 401                       |
+| Auth remoto                           | Senha mínima de 10 caracteres, confirmação de e-mail mantida e redirects locais configurados |
+| Frontend configurado                  | Tela real de login renderizada em Chromium sem erros de página                               |
+| Credencial administrativa no frontend | Ausente dos arquivos JavaScript de produção                                                  |
 
-As capturas desktop/mobile ficam em test-results (ignorado pelo Git). Não usam dados reais nem exibem indicadores inventados.
+O teste remoto em `supabase/tests/remote-isolation.sql` exercita leitura de duas empresas, escrita cruzada negada, RPC de credenciais inacessível ao cliente, unicidade de evento e controle de conversa com compare-and-swap. O script termina com ROLLBACK: nenhuma fixture permanece como indicador real.
 
-## Atualização: conexão pública do projeto
+O motor de IA não foi implementado nesta fase. Os testes de transferência validam o estado e as condições no banco; não representam respostas reais de modelo. A idempotência de webhook foi testada como restrição de banco; o endpoint de webhook da Fase 2 ainda não existe.
 
-A URL e a chave pública foram configuradas no ambiente. O destino corresponde ao projeto independente `benxvkkscvnouuosdtyx`. A consulta somente de leitura a `/auth/v1/settings` retornou HTTP 200. A consulta à tabela organizations retornou HTTP 404 / PGRST205: a API ainda não encontra a estrutura do aplicativo. Não foram criados usuários nem alterados dados remotos nesta verificação.
+Não foram executados disparos, chamadas autenticadas à Evolution/Meta, cadastro de usuário real, envio de e-mail ou deploy Vercel. A confirmação de login/cadastro ponta a ponta depende de credenciais do primeiro usuário e do domínio final.
 
-O instalador gerado `supabase/INSTALAR-DISPARAI.sql` reúne as migrations em uma transação. A chave pública não oferece permissão administrativa para aplicar DDL ou publicar funções; a instalação remota precisa ocorrer pelo painel já autenticado do proprietário ou por uma conexão administrativa segura.
-
-## Não validado externamente
-
-O novo Supabase foi criado, mas a URL/versão da Evolution instalada ainda não foi fornecida. Ainda não foram executados login por e-mail real, aplicação remota de migrations, Data API/Storage HTTP reais, deploy Edge, acesso Evolution da instalação do usuário, Graph Meta com WABA real, deploy Vercel ou disparo WhatsApp.
-
-A transferência humana testada cobre o estado no banco e compare-and-swap. Não valida um motor de IA em execução: o motor pertence à Fase 3. A unicidade de webhook foi testada no banco; não existe endpoint de webhook da Fase 2 nesta entrega. Nada foi enviado, nenhuma conexão existente foi alterada e a CentrialHub não foi acessada.
-
-## Automação administrativa preparada
-
-O comando `supabase:setup` está pronto e foi executado em modo plano, sem acesso de escrita remoto. Nove testes de orquestração passaram com a API simulada: proteção do destino, nome do projeto, recusa de estrutura existente, falta de credencial, falhas HTTP, resultado incerto sem retry e exigência de 30 tabelas com RLS. Isso não comprova a instalação remota, que segue pendente do segredo administrativo.
-
-O ambiente foi publicado e restaurado na mesma versão publicada. A URL e chave pública continuam disponíveis, mas não há binding HTTP de credencial administrativa ativo. A automação aceita agora `DISPARAI_SUPABASE_ADMIN_TOKEN` como variável privada direta. Dez testes de orquestração passaram, incluindo a garantia de que nenhuma variável VITE é usada como credencial administrativa. A criação remota das tabelas continua pendente.
+Capturas e respostas de verificação sem segredos ficam em `test-results`, ignorado pelo Git. Os tokens, valores de segredos Edge e dados pessoais não são gravados nesses relatórios.

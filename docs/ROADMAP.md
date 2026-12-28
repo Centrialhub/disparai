@@ -2,7 +2,7 @@
 
 ## Fase 1 — nesta entrega
 
-A aplicação, as migrations e as Edge Functions estão implementadas no repositório e testadas localmente. A instalação remota permanece pendente de um novo Supabase e da validação da Evolution instalada.
+A aplicação, as migrations e as Edge Functions estão implementadas no repositório e testadas localmente. O Supabase remoto já está instalado e o gateway publicado. A integração com a Evolution instalada ainda depende de URL, versão e credenciais.
 
 Pendências funcionais da Fase 1 que não devem ser confundidas com recursos já disponíveis:
 
@@ -11,7 +11,7 @@ Pendências funcionais da Fase 1 que não devem ser confundidas com recursos já
 - Editor guiado de campos personalizados, histórico completo de atendimento e exportação LGPD integral; a coluna custom_fields e o modelo relacional estão preparados, mas os campos ainda não têm editor dedicado.
 - Paginação de bases acima de 1.000 registros na interface e filtros de servidor. Hoje a interface identifica os resultados como carregados; contagens do dashboard usam consultas count exact, não estimativas. Importações são limitadas a 5.000 linhas e o banco impede duplicados além dos já carregados.
 - Gestão visual de membros/invites, reconsentimento e escopo de supervisão por fila. O provisionamento administrativo e as restrições básicas de papéis existem no banco.
-- Homologação de Auth, Storage HTTP e Edge Function no Supabase real e das APIs na versão/conta do proprietário. A publicação na Vercel permanece pendente.
+- Homologação do cadastro/login de um usuário real, upload/download pela aplicação e das APIs Evolution/Meta na conta do proprietário. Banco e autorização do gateway já foram verificados no Supabase real. A publicação na Vercel permanece pendente.
 
 ## Fase 2
 

@@ -4,7 +4,7 @@ Plataforma multiempresa de campanhas oficiais pelo WhatsApp. React 19, TypeScrip
 
 ## Estado desta entrega
 
-A fundação da Fase 1 está implementada com operações reais de banco e adaptadores de backend. **Ainda não é uma instalação de produção pronta para disparos.** O projeto Supabase independente já foi criado e a conexão pública foi validada. A aplicação das migrations e o deploy do backend ainda estão pendentes; a URL e a versão da Evolution instalada não foram fornecidas. Nenhum banco remoto, instância existente ou conexão da CentrialHub foi alterado. Nenhuma mensagem foi enviada.
+A fundação da Fase 1 está implementada com operações reais de banco e adaptadores de backend. **Ainda não é uma instalação de produção pronta para disparos.** O projeto Supabase independente já foi criado e a conexão pública foi validada. As 30 tabelas com RLS e o backend gateway já foram instalados e validados; a URL e a versão da Evolution instalada não foram fornecidas. As alterações remotas ficaram restritas ao novo projeto Disparai. A CentrialHub e as instâncias existentes da Evolution não foram alteradas. Nenhuma mensagem foi enviada.
 
 Implementado:
 
@@ -22,7 +22,7 @@ As áreas das Fases 2–4 estão identificadas como indisponíveis, com a estrut
 
 ## Executar localmente
 
-Requer Node.js 22 ou superior (validado no Node 24).
+Requer Node.js 22.12 ou superior (validado no Node 24).
 
 ```bash
 npm ci
@@ -31,7 +31,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Sem `.env`, a aplicação abre no estado de configuração inicial e impede gravações; não cria uma sessão fictícia nem persiste dados de negócio em localStorage. O tema visual é a única preferência persistida localmente.
+Sem as duas variáveis públicas, a aplicação abre no estado de configuração inicial e impede gravações; não cria uma sessão fictícia nem persiste dados de negócio em localStorage. O tema visual é a única preferência persistida localmente.
 
 A aplicação usa a porta 3000. Abra uma prévia do ambiente somente quando solicitado. Cada tarefa na nuvem já é isolada; utilize este checkout, sem criar worktrees desnecessárias.
 
@@ -41,17 +41,19 @@ A automação usa a API administrativa oficial do Supabase e requer um Personal 
 
 ```bash
 npm run supabase:setup -- --plan    # não usa rede nem credenciais
-npm run supabase:setup -- --apply   # requer o segredo administrativo
+npm run supabase:setup -- --apply   # somente instalação inicial em banco vazio
+npm run supabase:setup -- --verify  # verifica uma instalação existente
+npm run supabase:backend -- --plan # plano de publicação de backend para um projeto novo
 npm run test:provision             # valida a orquestração com respostas simuladas
 ```
 
 A execução requer Node 24 com suporte a `--use-env-proxy`. O transporte preserva o proxy/trust do ambiente. Só anuncia sucesso após verificar as 30 tabelas com RLS. Não repete operações de escrita após erro ou resultado incerto. O endpoint oficial de consultas da Management API está em Beta/experimental, conforme o contrato publicado; revalide o contrato antes de mudar a integração.
 
-A URL e a chave pública já foram validadas. A publicação do ambiente foi confirmada, mas o segredo HTTP administrativo não foi entregue ao processo; o campo privado direto foi preparado para resolver essa dependência. A automação ainda não foi executada contra o projeto remoto porque o acesso administrativo não foi disponibilizado. O arquivo SQL abaixo é uma alternativa para quem prefere instalar pelo painel; não é obrigatório usar o processo manual.
+A instalação administrativa já foi executada no projeto Disparai. As 30 tabelas com RLS foram verificadas remotamente, assim como os buckets privados e as políticas. A função gateway foi publicada e testada. Consulte [Estado da instalação](docs/DEPLOYMENT.md). Para conferências futuras use `npm run supabase:setup -- --verify`, sem reaplicar a instalação. O arquivo SQL abaixo é uma alternativa para quem prefere instalar pelo painel; não é obrigatório usar o processo manual.
 
 ## Instalar o banco pelo painel do Supabase
 
-A chave pública conecta o aplicativo; ela não permite criar tabelas ou publicar Edge Functions. Como esta sessão não possui credencial administrativa Supabase, a instalação pode ser feita pelo SQL Editor do projeto já aberto pelo proprietário:
+A chave pública conecta o aplicativo; ela não permite criar tabelas ou publicar Edge Functions. Para instalações novas sem credencial administrativa disponível no processo, o SQL Editor do projeto também pode ser utilizado:
 
 ```bash
 npm run db:bundle
@@ -59,7 +61,7 @@ npm run db:bundle
 
 O comando gera `supabase/INSTALAR-DISPARAI.sql`, sem credenciais. Copie o conteúdo completo para uma nova consulta no SQL Editor do projeto Disparai e execute. O arquivo reúne as migrations em uma transação, aplica RLS e cria buckets privados. Não envia mensagens e não altera a Evolution. O arquivo gerado é validado pelo teste PostgreSQL. Não repita no mesmo banco se já houver uma estrutura instalada.
 
-Se a instalação for manual, antes de adotar `supabase db push` use `supabase migration repair --status applied 202612280001 202612280002` no projeto correto para registrar essas versões no histórico da CLI. Escolha instalação manual ou via CLI; não execute ambas sem conciliar o histórico.
+O bundle atual registra automaticamente o histórico compatível com a CLI. As duas versões iniciais já estão registradas no projeto real. Não reaplique as migrations iniciais; use migrations incrementais para mudanças futuras.
 
 ## Preparar o Supabase e as integrações
 

@@ -12,3 +12,5 @@ playwright-report/
 
 # Generated from migrations by npm run db:bundle
 supabase/INSTALAR-DISPARAI.sql
+
+supabase/.generated/

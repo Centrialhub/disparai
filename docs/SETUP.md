@@ -1,5 +1,7 @@
 # Instalação e publicação
 
+O projeto atual já está instalado: consulte [Estado da instalação](DEPLOYMENT.md). As instruções abaixo também servem como referência para uma instalação nova; não repita a criação de estrutura no banco atual. O instalador automático usa a variável privada DISPARAI_SUPABASE_ADMIN_TOKEN, e a verificação somente de leitura é `npm run supabase:setup -- --verify`.
+
 ## 1. Projeto Supabase independente
 
 1. Crie um novo projeto chamado Disparai. Não reutilize o banco da CentrialHub.
