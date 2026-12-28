@@ -18,7 +18,9 @@
     "check:edge": "deno check supabase/functions/gateway/index.ts",
     "format": "prettier --write src tests scripts *.ts *.js *.json *.html docs/*.md README.md",
     "test:edge": "deno test --allow-env supabase/functions/gateway/index_test.ts",
-    "db:bundle": "node scripts/bundle-db.mjs"
+    "db:bundle": "node scripts/bundle-db.mjs",
+    "supabase:setup": "node --use-env-proxy scripts/provision-supabase.mjs",
+    "test:provision": "node --test tests/provision.test.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^6.0.1",

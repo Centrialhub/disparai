@@ -19,5 +19,6 @@ jobs:
       - run: npm run check:edge
       - run: npm run test:edge
       - run: npm run test:db
+      - run: npm run test:provision
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

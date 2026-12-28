@@ -18,5 +18,8 @@ export default tseslint.config(
       "react-hooks/refs": "off",
     },
   },
-  { files: ["scripts/*.mjs"], languageOptions: { globals: globals.node } },
+  {
+    files: ["scripts/*.mjs", "tests/*.mjs"],
+    languageOptions: { globals: globals.node },
+  },
 );

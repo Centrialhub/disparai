@@ -35,6 +35,20 @@ Sem `.env`, a aplicação abre no estado de configuração inicial e impede grav
 
 A aplicação usa a porta 3000. Abra uma prévia do ambiente somente quando solicitado. Cada tarefa na nuvem já é isolada; utilize este checkout, sem criar worktrees desnecessárias.
 
+## Instalar o banco automaticamente
+
+A automação usa a API administrativa oficial do Supabase e requer um Personal Access Token guardado como segredo `SUPABASE_ACCESS_TOKEN`, entregue exclusivamente a `api.supabase.com`. Não use a chave pública do aplicativo para essa operação e não coloque o token no Git ou em variáveis VITE_. A referência de destino é fixa no projeto Disparai; o script valida referência, nome, disponibilidade e ausência de uma estrutura existente antes de aplicar as migrations.
+
+```bash
+npm run supabase:setup -- --plan    # não usa rede nem credenciais
+npm run supabase:setup -- --apply   # requer o segredo administrativo
+npm run test:provision             # valida a orquestração com respostas simuladas
+```
+
+A execução requer Node 24 com suporte a `--use-env-proxy`. O transporte preserva o proxy/trust do ambiente. Só anuncia sucesso após verificar as 30 tabelas com RLS. Não repete operações de escrita após erro ou resultado incerto. O endpoint oficial de consultas da Management API está em Beta/experimental, conforme o contrato publicado; revalide o contrato antes de mudar a integração.
+
+A automação ainda não foi executada contra o projeto remoto porque o acesso administrativo não foi disponibilizado. O arquivo SQL abaixo é uma alternativa para quem prefere instalar pelo painel; não é obrigatório usar o processo manual.
+
 ## Instalar o banco pelo painel do Supabase
 
 A chave pública conecta o aplicativo; ela não permite criar tabelas ou publicar Edge Functions. Como esta sessão não possui credencial administrativa Supabase, a instalação pode ser feita pelo SQL Editor do projeto já aberto pelo proprietário:

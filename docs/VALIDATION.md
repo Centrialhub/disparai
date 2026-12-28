@@ -28,3 +28,7 @@ O instalador gerado `supabase/INSTALAR-DISPARAI.sql` reúne as migrations em uma
 O novo Supabase foi criado, mas a URL/versão da Evolution instalada ainda não foi fornecida. Ainda não foram executados login por e-mail real, aplicação remota de migrations, Data API/Storage HTTP reais, deploy Edge, acesso Evolution da instalação do usuário, Graph Meta com WABA real, deploy Vercel ou disparo WhatsApp.
 
 A transferência humana testada cobre o estado no banco e compare-and-swap. Não valida um motor de IA em execução: o motor pertence à Fase 3. A unicidade de webhook foi testada no banco; não existe endpoint de webhook da Fase 2 nesta entrega. Nada foi enviado, nenhuma conexão existente foi alterada e a CentrialHub não foi acessada.
+
+## Automação administrativa preparada
+
+O comando `supabase:setup` está pronto e foi executado em modo plano, sem acesso de escrita remoto. Nove testes de orquestração passaram com a API simulada: proteção do destino, nome do projeto, recusa de estrutura existente, falta de credencial, falhas HTTP, resultado incerto sem retry e exigência de 30 tabelas com RLS. Isso não comprova a instalação remota, que segue pendente do segredo administrativo.

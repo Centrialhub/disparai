@@ -34,3 +34,7 @@ Na fonte oficial de billing consultada, o plano Free informa:
 São cotas de referência da documentação, não uma leitura de saldo da conta do usuário. Confira a página de Usage e o plano do novo projeto antes de ativar cargas reais. Outros limites do runtime Edge e tamanho máximo de arquivos devem ser conferidos na documentação atual antes do dispatcher/IA. Não usar workers infinitos nas Edge Functions; o processamento deve ocorrer em pequenos lotes e respeitar os limites de duração e memória vigentes.
 
 Os buckets locais limitam documentos a 10 MB e mídias a 16 MB e são privados. O importador limita planilhas a 5 MB/5.000 linhas. Estes são limites escolhidos pela aplicação, não cotas oficiais da Meta ou do Supabase. Não há política automática de expurgo que possa apagar dados do cliente; retenção deve ser definida na implantação.
+
+## API administrativa da instalação
+
+Contrato oficial consultado: https://github.com/supabase/supabase/blob/master/apps/docs/spec/api_v1_openapi.json. Foram verificados GET `/v1/projects/{ref}` e POST `/v1/projects/{ref}/database/query`, os campos `query`, `parameters`, `read_only` e `disable_statement_timeout`, a autenticação Bearer e a marcação Beta/experimental do endpoint SQL. Nenhum endpoint administrativo foi inferido de chaves públicas ou de sessões do navegador.
