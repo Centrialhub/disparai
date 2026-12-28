@@ -117,7 +117,7 @@ async function backend(page: Page, role = "admin") {
           return route.fulfill({
             json: {
               evolution: {
-                origin: "https://evolution.example.com",
+                configured: true,
                 expected_version: "2.3.7",
                 read_only: true,
               },
@@ -128,7 +128,7 @@ async function backend(page: Page, role = "admin") {
               webhook_url: "https://example.test/webhook",
             },
           });
-        if (body.action === "evolution.configure")
+        if (body.action === "evolution.test")
           return route.fulfill({
             json: {
               version: "2.3.7",
@@ -501,43 +501,54 @@ test("supervisor gerencia agentes mas não altera credenciais administrativas", 
   ).toBeDisabled();
   await page.goto("/integracoes");
   await expect(
-    page.getByRole("button", { name: "Salvar chave OpenAI", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Salvar aplicativo Meta", exact: true }),
-  ).toBeDisabled();
+    page.locator(
+      'input[name="api_key"],input[name="app_secret"],input[name="verify_token"]',
+    ),
+  ).toHaveCount(0);
 });
 
-test("Evolution 2.3.7: formulário protegido, URL autorizada e criação bloqueada", async ({
+test("Evolution 2.3.7: teste usa credenciais do backend sem campos secretos no painel", async ({
   page,
 }) => {
   const { calls } = await backend(page);
   await page.goto("/numeros");
   await page
-    .getByRole("button", { name: "Configurar Evolution", exact: true })
+    .getByRole("button", { name: "Testar Evolution", exact: true })
+    .click();
+  await expect(
+    page.getByText("Evolution 2.3.7: autenticação validada."),
+  ).toBeVisible();
+  expect(calls.find((c) => c.name === "evolution.test")?.body).toEqual({
+    action: "evolution.test",
+    organization_id: org,
+  });
+  await page
+    .getByRole("button", { name: "Conectar Meta Cloud", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.locator('input[name="url"]')).toHaveValue(
-    "https://evolution.example.com",
-  );
-  await expect(dialog.locator('input[name="api_key"]')).toHaveAttribute(
-    "type",
-    "password",
-  );
-  await dialog.locator('input[name="api_key"]').fill("test-key-only-fixture");
-  await dialog.locator('input[name="instances"]').fill("official");
-  await dialog.getByRole("button", { name: "Testar e salvar conexão" }).click();
-  await expect(dialog).not.toBeVisible();
+  await expect(dialog.locator("input")).toHaveCount(3);
+  await expect(dialog.locator('input[name="waba_id"]')).toBeVisible();
+  await expect(dialog.locator('input[name="phone_number_id"]')).toBeVisible();
+  await dialog.locator('input[name="name"]').fill("Número da empresa");
+  await dialog.locator('input[name="waba_id"]').fill("987654");
+  await dialog.locator('input[name="phone_number_id"]').fill("123456");
+  await dialog.getByRole("button", { name: "Validar e salvar" }).click();
   await expect(
-    page.getByText("API Key validada e salva. Evolution 2.3.7."),
+    page.getByText("Configure a integração antes de continuar."),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Cadastrar nova instância oficial" }),
-  ).toBeDisabled();
-  expect(
-    calls.find((c) => c.name === "evolution.configure")?.body.instance_names,
-  ).toEqual(["official"]);
-  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
-    "test-key-only-fixture",
+  expect(calls.find((c) => c.name === "meta.connect")?.body).not.toHaveProperty(
+    "access_token",
   );
+  await page.keyboard.press("Escape");
+  await page.goto("/integracoes");
+  await expect(
+    page.locator(
+      'input[type="password"],input[name="api_key"],input[name="access_token"],input[name="app_secret"],input[name="verify_token"]',
+    ),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Este painel não recebe nem exibe credenciais.", {
+      exact: false,
+    }),
+  ).toBeVisible();
 });

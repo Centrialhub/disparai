@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { randomBytes } from "node:crypto";
 import {
   PROJECT_REF,
   adminTokenFromEnvironment,
@@ -22,7 +23,7 @@ export async function configureEvolution({
       mode: "plan",
       project: PROJECT_REF,
       settings,
-      functions: ["gateway", "operations"],
+      functions: ["gateway", "operations", "integration-admin"],
       evolutionRequests: ["GET /"],
       altersInstances: false,
     };
@@ -62,9 +63,38 @@ export async function configureEvolution({
   });
   if (!live.ok || (await live.json()).version !== "2.3.7")
     throw new Error("Versão Evolution instalada não confirmada como 2.3.7.");
-  await request("/secrets", "POST", settings);
+  const names = await request("/secrets");
+  const secretName = "disparai_integration_admin_token";
+  const query = (sql) =>
+    request("/database/query", "POST", { query: sql, read_only: false });
+  let stored = await query(
+    `select decrypted_secret from vault.decrypted_secrets where name='${secretName}'`,
+  );
+  if (!stored.length) {
+    if (names.some((item) => item.name === "INTEGRATION_ADMIN_SECRET"))
+      throw new Error(
+        "Credencial administrativa já existe sem registro no Vault. Verifique antes de alterar.",
+      );
+    const generated = randomBytes(32).toString("hex");
+    await query(
+      `begin;select pg_advisory_xact_lock(hashtext('disparai:integration-admin-secret'));select vault.create_secret('${generated}','${secretName}','Dedicated server-to-server integration provisioning') where not exists(select 1 from vault.secrets where name='${secretName}');commit;`,
+    );
+    stored = await query(
+      `select decrypted_secret from vault.decrypted_secrets where name='${secretName}'`,
+    );
+  }
+  if (
+    stored.length !== 1 ||
+    typeof stored[0].decrypted_secret !== "string" ||
+    !stored[0].decrypted_secret
+  )
+    throw new Error("Credencial administrativa no Vault não confirmada.");
+  await request("/secrets", "POST", [
+    ...settings,
+    { name: "INTEGRATION_ADMIN_SECRET", value: stored[0].decrypted_secret },
+  ]);
   const deployed = [];
-  for (const name of ["gateway", "operations"]) {
+  for (const name of ["gateway", "operations", "integration-admin"]) {
     const form = new FormData();
     form.append(
       "metadata",

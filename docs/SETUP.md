@@ -47,11 +47,11 @@ A verificação JWT legada da plataforma fica desativada no config **porque o ha
 ## 3. Configurar os provedores
 
 1. Peça ao responsável a URL e a versão exata da Evolution instalada e revise a documentação dessa versão.
-2. Autorize a origem no backend. Em Meus números, informe a URL, a API Key e os nomes exatos das instâncias autorizadas.
-3. Testar/salvar faz apenas leitura da raiz para identificar a versão. Sincronizar faz leitura das instâncias e grava apenas metadados no novo Supabase.
-4. Para cada número sincronizado, configure o Access Token da Meta, Phone Number ID e WABA ID. A função verifica a relação entre conta e número antes de guardar o token cifrado. A consulta inicial de números é limitada a 100; contas maiores exigem expansão do adaptador antes de usar números fora dessa página.
+2. Autorize a origem no backend e provisione a chave e as instâncias por empresa conforme [Credenciais no backend](BACKEND-CREDENTIALS.md). Não há campo de chave no painel.
+3. Testar Evolution consulta a versão e as instâncias autorizadas com a chave do backend. Sincronizar faz leitura e grava apenas metadados no novo Supabase.
+4. Provisione o token Meta pelo backend para cada empresa/número. No painel, informe somente Phone Number ID e WABA ID. A função verifica a relação entre conta e número antes de vincular o token cifrado. A consulta inicial de números é limitada a 100; contas maiores exigem expansão do adaptador antes de usar números fora dessa página.
 5. Sincronize os templates existentes. O novo snapshot só é aplicado após concluir a paginação; templates ausentes perdem a aprovação local.
-6. Criar instância ou enviar template para análise são operações externas explícitas. A interface pede confirmação; não as execute durante homologação sem autorização. O worker envia mensagens somente após a configuração completa e autorização explícita de OUTBOUND_ENABLED; veja INTEGRATIONS.md.
+6. O cadastro de instâncias Evolution está bloqueado. Enviar template para análise é operação externa explícita; não execute durante homologação sem autorização. O worker envia mensagens somente após a configuração completa e autorização explícita de OUTBOUND_ENABLED; veja INTEGRATIONS.md.
 
 Não configure nem substitua webhooks de instâncias já utilizadas pela CentrialHub.
 

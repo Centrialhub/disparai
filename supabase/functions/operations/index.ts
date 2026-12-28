@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 import { z } from "npm:zod@4.6.7";
 import {
   authenticated,
+  credentials,
   graphVersion,
   cors,
   database,
@@ -32,6 +33,19 @@ export async function handler(request: Request) {
     const db = database();
     const member = await authenticated(request, db, org);
     const action = input.action;
+    if (["openai.configure", "meta.app.configure"].includes(action))
+      throw new SafeError(
+        "Credenciais são administradas exclusivamente no backend.",
+        403,
+      );
+    if (
+      ["api_key", "access_token", "app_secret", "verify_token"].some((field) =>
+        Object.hasOwn(input, field),
+      )
+    )
+      throw new SafeError(
+        "Este endpoint aceita somente identificadores. Configure credenciais pelo backend.",
+      );
     if (action === "readiness") {
       const { data } = await db
         .from("connections")
@@ -43,10 +57,14 @@ export async function handler(request: Request) {
       });
       return respond({
         evolution: {
-          origin: env("EVOLUTION_ALLOWED_ORIGIN") ?? null,
+          configured: !!(await rpc(db, "load_integration_secret", {
+            org,
+            secret_kind: "evolution",
+          })),
           expected_version: env("EVOLUTION_EXPECTED_VERSION") ?? null,
           read_only: env("EVOLUTION_READ_ONLY") !== "false",
         },
+        credential_management: "backend_only",
         outbound_enabled: env("OUTBOUND_ENABLED") === "true",
         graph_version_configured: !!env("META_GRAPH_VERSION") || !!metaApp,
         webhook_configured:
@@ -64,36 +82,56 @@ export async function handler(request: Request) {
         "Apenas administradores e supervisores podem executar esta operação.",
         403,
       );
-    if (action === "meta.app.configure") {
-      if (member.role !== "admin")
-        throw new SafeError(
-          "Apenas administradores podem configurar credenciais.",
-          403,
-        );
-      const config = z
-        .object({
-          app_secret: z.string().min(10).max(4096),
-          verify_token: z.string().min(16).max(512),
-          graph_version: z.string().regex(/^v\d+\.0$/),
-        })
-        .parse(input);
-      await saveCredentials(db, org, "meta_app", config);
-      return respond({ saved: true });
-    }
     if (action === "meta.connect") {
       if (member.role !== "admin")
         throw new SafeError(
           "Apenas administradores podem configurar números.",
           403,
         );
-      const config = z
+      const identifiers = z
         .object({
           name: z.string().min(2).max(120),
-          access_token: z.string().min(10).max(4096),
           phone_number_id: z.string().regex(/^\d{1,30}$/),
           waba_id: z.string().regex(/^\d{1,30}$/),
         })
         .parse(input);
+      const { data: existing, error: existingError } = await db
+        .from("connections")
+        .select("id,provider")
+        .eq("organization_id", org)
+        .eq("phone_number_id", identifiers.phone_number_id)
+        .maybeSingle();
+      if (existingError)
+        throw new SafeError("Não foi possível verificar o número.", 503);
+      if (existing?.provider === "evolution")
+        throw new SafeError(
+          "Este número pertence a uma conexão Evolution existente. Configure a Meta pelo fluxo dessa conexão.",
+        );
+      const provisioned = await rpc(db, "load_integration_secret", {
+        org,
+        secret_kind: "meta_phone:" + identifiers.phone_number_id,
+      });
+      const config = await credentials<{
+        access_token: string;
+        phone_number_id: string;
+        waba_id: string;
+      }>(
+        db,
+        org,
+        provisioned
+          ? "meta_phone:" + identifiers.phone_number_id
+          : existing
+            ? "meta:" + existing.id
+            : "meta_phone:" + identifiers.phone_number_id,
+      );
+      if (
+        config.phone_number_id !== identifiers.phone_number_id ||
+        config.waba_id !== identifiers.waba_id
+      )
+        throw new SafeError(
+          "Os identificadores não correspondem às credenciais autorizadas no backend.",
+          403,
+        );
       const version = await graphVersion(db, org);
       const response = await fetch(
         `https://graph.facebook.com/${version}/${config.waba_id}/phone_numbers?fields=id,display_phone_number,verified_name,quality_rating&limit=100`,
@@ -115,16 +153,6 @@ export async function handler(request: Request) {
         throw new SafeError(
           "Número não encontrado nesta WABA. Nenhum registro foi criado.",
         );
-      const { data: existing } = await db
-        .from("connections")
-        .select("id,provider")
-        .eq("organization_id", org)
-        .eq("phone_number_id", config.phone_number_id)
-        .maybeSingle();
-      if (existing?.provider === "evolution")
-        throw new SafeError(
-          "Este número pertence a uma conexão Evolution existente. Configure a Meta pelo fluxo dessa conexão.",
-        );
       const { data: connection, error } = await db
         .from("connections")
         .upsert(
@@ -133,7 +161,7 @@ export async function handler(request: Request) {
             organization_id: org,
             provider: "meta",
             instance_name: "meta_" + config.phone_number_id,
-            name: config.name,
+            name: identifiers.name,
             phone_number_id: config.phone_number_id,
             waba_id: config.waba_id,
             phone: phone.display_phone_number,
@@ -150,22 +178,6 @@ export async function handler(request: Request) {
           "Não foi possível salvar o número; ele pode estar vinculado a outra empresa.",
         );
       await saveCredentials(db, org, "meta:" + connection.id, config);
-      return respond({ saved: true });
-    }
-    if (action === "openai.configure") {
-      if (member.role !== "admin")
-        throw new SafeError(
-          "Apenas administradores podem configurar credenciais.",
-          403,
-        );
-      const api_key = z.string().min(10).max(4096).parse(input.api_key);
-      await saveCredentials(db, org, "openai", { api_key });
-      await db.from("audit_logs").insert({
-        organization_id: org,
-        actor_id: member.user.id,
-        action: "openai.configure",
-        entity_type: "integration",
-      });
       return respond({ saved: true });
     }
     if (action === "campaign.prepare") {

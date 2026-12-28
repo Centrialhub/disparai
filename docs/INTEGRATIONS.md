@@ -2,15 +2,15 @@
 
 ## Meta Cloud API
 
-Em Integrações, cadastre App Secret, token de verificação com pelo menos 16 caracteres e versão Graph suportada pelo seu aplicativo. O backend criptografa esses dados por empresa. Use um aplicativo Meta dedicado ao DisparAI ou uma assinatura adicional autorizada, sem substituir callbacks usados pela CentrialHub/Evolution. Copie a URL de callback exibida, confirme-a nesse aplicativo Meta e assine o campo `messages`. O handshake verifica o token e os POSTs verificam a assinatura HMAC do corpo bruto antes de persistir eventos.
+Cadastre App Secret, token de verificação e versão Graph exclusivamente pelo [provisionamento administrativo no backend](BACKEND-CREDENTIALS.md). O painel Integrações mostra apenas o estado da configuração. O backend criptografa esses dados por empresa. Use um aplicativo Meta dedicado ao DisparAI ou uma assinatura adicional autorizada, sem substituir callbacks usados pela CentrialHub/Evolution. Copie a URL de callback exibida, confirme-a nesse aplicativo Meta e assine o campo `messages`. O handshake verifica o token e os POSTs verificam a assinatura HMAC do corpo bruto antes de persistir eventos.
 
-Em Meus números, conecte Meta Cloud com nome, WABA ID, Phone Number ID e Access Token. O backend consulta a relação WABA/número e os dados comerciais retornados pela Meta. Isso não registra ou migra um número e não altera uma instância Evolution. Um número já vinculado a Evolution deve usar a configuração Meta da conexão existente.
+Provisione o Access Token pelo backend, por empresa/número. Em Meus números, conecte Meta Cloud somente com nome, WABA ID e Phone Number ID. O backend consulta a relação WABA/número e os dados comerciais retornados pela Meta. Isso não registra ou migra um número e não altera uma instância Evolution. Um número já vinculado a Evolution deve usar a configuração Meta da conexão existente.
 
 O envio usa `POST /{phone-number-id}/messages` na versão Graph configurada. Templates usam `/{waba-id}/message_templates`; aprovação nunca é simulada. A exclusão é real, exige confirmação e preserva o registro histórico local como DELETED após confirmação da API.
 
 ## Evolution
 
-O adaptador aceita as versões exatas 2.3.7 e 2.4.0, com contratos revisados. Configure `EVOLUTION_ALLOWED_ORIGIN` no backend com a origem HTTPS exata e `EVOLUTION_EXPECTED_VERSION` somente depois de conferir a instalação. A interface envia URL, chave e lista de nomes autorizados; os testes e a sincronização são de leitura. Com `EVOLUTION_READ_ONLY=true` (padrão seguro), o backend bloqueia criação de instâncias. Na instalação atual, somente consultas GET são autorizadas. Consulte [Evolution 2.3.7](EVOLUTION-2.3.7.md).
+O adaptador aceita as versões exatas 2.3.7 e 2.4.0, com contratos revisados. Configure `EVOLUTION_ALLOWED_ORIGIN` no backend com a origem HTTPS exata e `EVOLUTION_EXPECTED_VERSION` somente depois de conferir a instalação. URL, chave e lista de nomes autorizados ficam no backend por empresa; a interface solicita somente teste/sincronização de leitura. Com `EVOLUTION_READ_ONLY=true` (padrão seguro), o backend bloqueia criação de instâncias. Na instalação atual, somente consultas GET são autorizadas. Consulte [Evolution 2.3.7](EVOLUTION-2.3.7.md).
 
 Esta auditoria não conectou, alterou ou reiniciou instâncias. Uma versão diferente exige validar e adaptar o contrato antes de liberar; não basta mudar uma string de versão.
 

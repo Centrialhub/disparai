@@ -21,6 +21,7 @@ Configure as variáveis públicas para desenvolvimento. O build de produção de
 - [Auditoria e correções por módulo](docs/AUDITORIA.md)
 - [Instalação e publicação atual](docs/DEPLOYMENT.md)
 - [Configuração das integrações](docs/INTEGRATIONS.md)
+- [Credenciais exclusivamente no backend](docs/BACKEND-CREDENTIALS.md)
 - [Validação e testes](docs/VALIDATION.md)
 - [Pendências de implementação](docs/ROADMAP.md)
 - [Fontes oficiais consultadas](docs/SOURCES.md)

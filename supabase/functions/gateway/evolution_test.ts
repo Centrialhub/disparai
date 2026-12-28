@@ -1,4 +1,5 @@
 import { handler } from "./index.ts";
+import { encryptSecret } from "../_shared/security.ts";
 import {
   assertEvolutionReadPath,
   authorizedEvolutionInstance,
@@ -90,7 +91,7 @@ Deno.test("Evolution: somente rotas GET de consulta no adaptador", () => {
     rejects(() => assertEvolutionReadPath(path));
 });
 Deno.test(
-  "gateway Evolution 2.3.7: valida chave com GET autenticado antes de salvar; rejeita falhas e bloqueia criação",
+  "gateway Evolution 2.3.7: utiliza credenciais do backend em GET autenticado; rejeita cadastro pelo navegador",
   async () => {
     const originalFetch = globalThis.fetch,
       originalDns = Deno.resolveDns;
@@ -116,8 +117,15 @@ Deno.test(
       Promise.resolve(
         type === "A" ? ["93.184.216.34"] : [],
       )) as typeof Deno.resolveDns;
-    let stored: unknown,
-      connectionRows: Record<string, unknown>[] = [];
+    const stored = await encryptSecret(
+      {
+        url: "https://evolution.example.com",
+        api_key: "test-api-key",
+        instance_names: ["official"],
+      },
+      values[2],
+    );
+    let connectionRows: Record<string, unknown>[] = [];
     let denied = false,
       saved = 0,
       providerCalls = 0;
@@ -131,10 +139,8 @@ Deno.test(
       if (url.includes("/rest/v1/organization_members"))
         return Response.json({ role: "admin" });
       if (url.includes("/rpc/store_integration_secret")) {
-        stored = JSON.parse(String(init?.body)).payload;
         saved++;
-        assert(!String(init?.body).includes("test-api-key"));
-        return Response.json(null);
+        throw new Error("User endpoint must not store Evolution credentials");
       }
       if (url.includes("/rpc/load_integration_secret"))
         return Response.json(stored);
@@ -180,24 +186,16 @@ Deno.test(
         body: JSON.stringify({
           action,
           organization_id: "11111111-1111-4111-8111-111111111111",
-          url: "https://evolution.example.com",
-          api_key: "test-api-key",
-          instance_names: ["official"],
-          instance_name: "official",
-          access_token: "test-access-token",
-          phone_number_id: "123456",
-          waba_id: "987654",
-          confirmed: true,
         }),
       });
     try {
-      let response = await handler(request("evolution.configure"));
+      let response = await handler(request("evolution.test"));
       const body = await response.json();
       assert(
         response.status === 200 &&
           body.authenticated &&
           body.official_count === 1 &&
-          saved === 1,
+          saved === 0,
         JSON.stringify(body),
       );
       assert(!JSON.stringify(body).includes("provider-secret"));
@@ -216,10 +214,13 @@ Deno.test(
           !JSON.stringify(connectionRows).includes("Proxy"),
       );
       denied = true;
-      response = await handler(request("evolution.configure"));
-      assert(response.status !== 200 && saved === 1);
+      response = await handler(request("evolution.test"));
+      assert(response.status !== 200 && saved === 0);
       await response.body?.cancel();
       const calls = providerCalls;
+      response = await handler(request("evolution.configure"));
+      assert(response.status === 403 && calls === providerCalls && saved === 0);
+      await response.body?.cancel();
       response = await handler(request("evolution.create"));
       assert(response.status === 403 && calls === providerCalls);
       await response.body?.cancel();

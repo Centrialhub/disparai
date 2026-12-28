@@ -40,7 +40,7 @@ export async function credentials<T>(
   });
   if (!value)
     throw new SafeError(
-      `Configure a integração ${kind.startsWith("meta:") ? "Meta deste número" : kind} em Integrações.`,
+      `Configuração administrativa pendente no backend: ${kind.startsWith("meta:") || kind.startsWith("meta_phone:") ? "Meta deste número" : kind}.`,
       503,
     );
   return decryptSecret<T>(value, key);

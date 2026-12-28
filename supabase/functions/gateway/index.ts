@@ -20,25 +20,10 @@ const env = (name: string) => Deno.env.get(name);
 const uuid = z.uuid();
 const base = z.object({ organization_id: uuid });
 const schemas = {
-  "evolution.configure": base.extend({
-    url: z.url(),
-    api_key: z.string().min(1).max(4096),
-    instance_names: z
-      .array(z.string().regex(/^[\w.-]{1,100}$/))
-      .min(1)
-      .max(100),
-  }),
+  "evolution.test": base,
   "evolution.sync": base,
-  "evolution.create": base.extend({
-    instance_name: z.string().regex(/^[\w.-]{1,100}$/),
-    access_token: z.string().min(1).max(4096),
-    phone_number_id: z.string().regex(/^\d{1,30}$/),
-    waba_id: z.string().regex(/^\d{1,30}$/),
-    confirmed: z.literal(true),
-  }),
   "meta.configure": base.extend({
     connection_id: uuid,
-    access_token: z.string().min(1).max(4096),
     phone_number_id: z.string().regex(/^\d{1,30}$/),
     waba_id: z.string().regex(/^\d{1,30}$/),
   }),
@@ -154,6 +139,20 @@ export async function handler(req: Request): Promise<Response> {
     if (raw.length > 32000)
       throw new PublicError("Requisição excede o limite.", 413);
     const input = JSON.parse(raw);
+    if (["evolution.configure", "evolution.create"].includes(input.action))
+      throw new PublicError(
+        "Credenciais e cadastro de instâncias são administrados exclusivamente no backend.",
+        403,
+      );
+    if (
+      ["api_key", "access_token", "app_secret", "verify_token", "url"].some(
+        (field) => Object.hasOwn(input, field),
+      )
+    )
+      throw new PublicError(
+        "Este endpoint aceita somente identificadores. Configure credenciais pelo backend.",
+        400,
+      );
     const action = input.action as keyof typeof schemas;
     if (!Object.hasOwn(schemas, action))
       throw new PublicError("Operação não suportada.");
@@ -206,7 +205,7 @@ export async function handler(req: Request): Promise<Response> {
       });
       if (error || !data)
         throw new PublicError(
-          "Configure as credenciais desta integração antes de continuar.",
+          "Credenciais pendentes no backend. Solicite o cadastro ao administrador da implantação.",
         );
       return decryptSecret<T>(data, key!);
     }
@@ -276,102 +275,18 @@ export async function handler(req: Request): Promise<Response> {
         throw new PublicError("Número não encontrado nesta empresa.", 404);
       return data;
     }
-    if (action === "evolution.configure") {
-      const data = schemas[action].parse(input);
-      const config: Evo = {
-        url: trustedEvolutionOrigin(data.url, env("EVOLUTION_ALLOWED_ORIGIN")),
-        api_key: data.api_key,
-        instance_names: data.instance_names,
-      };
+    if (action === "evolution.test") {
+      const config = await load<Evo>("evolution");
       const version = await verifyVersion(config);
       const eligible = evolutionEligibility(await authorizedInstances(config));
-      await store("evolution", config);
       await audit(action);
       return respond({
         version,
         authenticated: true,
         official_count: eligible.official.length,
         skipped: eligible.skipped,
-        read_only: env("EVOLUTION_READ_ONLY") !== "false",
+        read_only: true,
       });
-    }
-    if (action === "evolution.create") {
-      if (env("EVOLUTION_READ_ONLY") !== "false")
-        throw new PublicError(
-          "Esta implantação consulta somente instâncias existentes. A criação de instâncias Evolution está bloqueada.",
-          403,
-        );
-      const data = schemas[action].parse(input);
-      const config = await load<Evo>("evolution");
-      const version = await verifyVersion(config);
-      if (!config.instance_names.includes(data.instance_name))
-        throw new PublicError(
-          "Inclua o novo nome na lista de instâncias autorizadas antes de criar.",
-        );
-      const all = await evolution(config, "/instance/fetchInstances");
-      if (!Array.isArray(all))
-        throw new PublicError("Formato Evolution incompatível.", 502);
-      if (all.some((i) => i.name === data.instance_name))
-        throw new PublicError(
-          "Esta instância já existe. Nenhuma alteração foi realizada. Sincronize para consultar.",
-        );
-      const meta: Meta = {
-        access_token: data.access_token,
-        phone_number_id: data.phone_number_id,
-        waba_id: data.waba_id,
-      };
-      const phones = await graph(
-        meta,
-        `/${meta.waba_id}/phone_numbers?fields=id&limit=100`,
-      );
-      if (
-        !phones.data?.some((p: { id: string }) => p.id === meta.phone_number_id)
-      )
-        throw new PublicError("Phone Number ID não pertence à WABA informada.");
-      const url = trustedEvolutionOrigin(
-        config.url,
-        env("EVOLUTION_ALLOWED_ORIGIN"),
-      );
-      await checkDns(url);
-      await audit("evolution.create.requested");
-      const result = await requestJson(
-        url + "/instance/create",
-        { apikey: config.api_key },
-        {
-          instanceName: data.instance_name,
-          integration: "WHATSAPP-BUSINESS",
-          token: meta.access_token,
-          number: meta.phone_number_id,
-          businessId: meta.waba_id,
-          qrcode: false,
-        },
-      );
-      if (!result.instance)
-        throw new PublicError(
-          "Criação não confirmada. Sincronize antes de qualquer nova tentativa.",
-          502,
-        );
-      const { data: record, error } = await db
-        .from("connections")
-        .insert({
-          organization_id: org,
-          name: data.instance_name,
-          instance_name: data.instance_name,
-          phone_number_id: meta.phone_number_id,
-          waba_id: meta.waba_id,
-          status: "unverified",
-          version,
-        })
-        .select("id")
-        .single();
-      if (error || !record)
-        throw new PublicError(
-          "Instância criada no provedor; persistência local não confirmada. Sincronize antes de repetir.",
-          502,
-        );
-      await store("meta:" + record.id, meta);
-      await audit(action, record.id);
-      return respond({ ok: true });
     }
     if (action === "evolution.sync") {
       const config = await load<Evo>("evolution");
@@ -446,11 +361,30 @@ export async function handler(req: Request): Promise<Response> {
         target.instance_name,
       );
       assertEvolutionMetaIdentity(instance, data.phone_number_id, data.waba_id);
-      const config: Meta = {
-        access_token: data.access_token,
-        phone_number_id: data.phone_number_id,
-        waba_id: data.waba_id,
-      };
+      // Credentials may be pre-provisioned for this phone or already bound to this connection.
+      const { data: provisioned, error: credentialError } = await db.rpc(
+        "load_integration_secret",
+        {
+          org,
+          secret_kind: "meta_phone:" + data.phone_number_id,
+        },
+      );
+      if (credentialError)
+        throw new PublicError(
+          "Não foi possível verificar as credenciais do número.",
+          503,
+        );
+      const config = provisioned
+        ? await decryptSecret<Meta>(provisioned, key)
+        : await load<Meta>("meta:" + data.connection_id);
+      if (
+        config.phone_number_id !== data.phone_number_id ||
+        config.waba_id !== data.waba_id
+      )
+        throw new PublicError(
+          "Os identificadores não correspondem às credenciais autorizadas no backend.",
+          403,
+        );
       // Verify account/phone relationship; never accept an unrelated phone ID with a working token.
       const phones = await graph(
         config,

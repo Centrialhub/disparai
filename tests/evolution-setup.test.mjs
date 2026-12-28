@@ -20,6 +20,10 @@ test("Evolution setup: plano sem rede; configuração isolada, somente GET no se
         name: "DISPARAI",
         status: "ACTIVE_HEALTHY",
       });
+    if (url.endsWith("/database/query"))
+      return Response.json([{ decrypted_secret: "unit-admin-token" }]);
+    if (url.endsWith("/secrets") && init.method === "GET")
+      return Response.json([{ name: "INTEGRATION_ADMIN_SECRET" }]);
     if (url.endsWith("/secrets")) {
       assert.deepEqual(
         JSON.parse(init.body).map((s) => s.name),
@@ -27,6 +31,7 @@ test("Evolution setup: plano sem rede; configuração isolada, somente GET no se
           "EVOLUTION_ALLOWED_ORIGIN",
           "EVOLUTION_EXPECTED_VERSION",
           "EVOLUTION_READ_ONLY",
+          "INTEGRATION_ADMIN_SECRET",
         ],
       );
       return new Response(null, { status: 201 });

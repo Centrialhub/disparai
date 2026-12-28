@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { Panel, Field, Submit } from "./common";
-import { operations, useAdministrator } from "../lib/operations";
-import { notifyError } from "../lib/data";
+import { Panel, Field } from "./common";
+import { Button } from "./ui/button";
+import { operations } from "../lib/operations";
 type Readiness = {
   outbound_enabled: boolean;
   graph_version_configured: boolean;
@@ -11,71 +10,88 @@ type Readiness = {
   webhook_url: string;
 };
 export function IntegrationSettings({ org }: { org: string | null }) {
-  const [ready, setReady] = useState<Readiness | null>(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const manage = useAdministrator(org);
+  const [state, setState] = useState<{
+    org: string | null;
+    ready: Readiness | null;
+    error: string;
+    busy: boolean;
+  }>({ org: null, ready: null, error: "", busy: false });
+  const ready = state.org === org ? state.ready : null;
   async function refresh() {
     if (!org) return;
+    setState((previous) => ({ ...previous, org, busy: true, error: "" }));
     try {
-      setReady(await operations("readiness", { organization_id: org }));
-      setError("");
+      const result = await operations("readiness", { organization_id: org });
+      setState({ org, ready: result, error: "", busy: false });
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Não foi possível verificar integrações.",
-      );
+      setState({
+        org,
+        ready: null,
+        error:
+          e instanceof Error
+            ? e.message
+            : "Não foi possível verificar integrações.",
+        busy: false,
+      });
     }
   }
   useEffect(() => {
     let active = true;
     if (org)
       void operations("readiness", { organization_id: org })
-        .then((r) => {
-          if (active) setReady(r);
+        .then((result) => {
+          if (active) setState({ org, ready: result, error: "", busy: false });
         })
         .catch((e) => {
-          if (active) setError(e.message);
+          if (active)
+            setState({ org, ready: null, error: e.message, busy: false });
         });
     return () => {
       active = false;
     };
   }, [org]);
+  const status = (value: boolean | undefined, configured = "Configurado") =>
+    !ready ? "Não verificado" : value ? configured : "Pendente no backend";
   return (
     <>
       <Panel title="Prontidão da operação">
         <div className="settings-body">
-          {error && <p className="notice error">{error}</p>}
+          {state.org === org && state.error && (
+            <p className="notice error">{state.error}</p>
+          )}
           <p>
             Envios oficiais:{" "}
             <b>
-              {ready?.outbound_enabled
-                ? "Habilitados no backend"
-                : "Bloqueados no backend"}
+              {!ready
+                ? "Não verificado"
+                : ready.outbound_enabled
+                  ? "Habilitados no backend"
+                  : "Bloqueados no backend"}
             </b>
           </p>
           <p>
             Aplicativo Meta / webhook:{" "}
-            <b>{ready?.webhook_configured ? "Configurado" : "Pendente"}</b>
+            <b>{status(ready?.webhook_configured)}</b>
           </p>
           <p>
             Versão Graph:{" "}
-            <b>
-              {ready?.graph_version_configured ? "Configurada" : "Pendente"}
-            </b>
+            <b>{status(ready?.graph_version_configured, "Configurada")}</b>
           </p>
           <p>
-            OpenAI:{" "}
-            <b>{ready?.openai_configured ? "Chave cadastrada" : "Pendente"}</b>
+            OpenAI: <b>{status(ready?.openai_configured, "Configurado")}</b>
           </p>
           <p className="notice">
-            Depois de configurar os números e o aplicativo Meta, o administrador
-            da implantação deve autorizar OUTBOUND_ENABLED=true e manter o
-            agendador ativo. Esse bloqueio impede envios durante a auditoria.
-            Configurar uma chave não confirma saldo, aprovação de template ou
-            registro do número.
+            As chaves e os tokens são cadastrados exclusivamente pelo
+            administrador no backend, separados por empresa. Este painel não
+            recebe nem exibe credenciais.
           </p>
+          <Button
+            variant="outline"
+            disabled={!org || state.busy}
+            onClick={() => void refresh()}
+          >
+            {state.busy ? "Verificando…" : "Verificar configuração"}
+          </Button>
           <Field label="URL do webhook Meta">
             <input
               readOnly
@@ -85,105 +101,32 @@ export function IntegrationSettings({ org }: { org: string | null }) {
           </Field>
           <small>
             Use um aplicativo Meta dedicado ao DisparAI e assine o campo
-            messages. Não substitua callbacks usados pela CentrialHub ou
-            Evolution. Use o mesmo token de verificação cadastrado abaixo.
+            messages. Preserve os callbacks utilizados pela CentrialHub e pela
+            Evolution.
           </small>
         </div>
       </Panel>
       <div className="settings-grid">
         <Panel title="Aplicativo Meta e webhook">
-          <form
-            className="settings-body"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const v = new FormData(form);
-              setBusy(true);
-              try {
-                await operations("meta.app.configure", {
-                  organization_id: org,
-                  app_secret: v.get("app_secret"),
-                  verify_token: v.get("verify_token"),
-                  graph_version: v.get("graph_version"),
-                });
-                form.reset();
-                await refresh();
-                toast.success("Aplicativo Meta configurado.");
-              } catch (e) {
-                notifyError(e);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <Field label="App Secret da Meta">
-              <input
-                name="app_secret"
-                type="password"
-                required
-                minLength={10}
-                autoComplete="new-password"
-              />
-            </Field>
-            <Field label="Token de verificação do webhook">
-              <input
-                name="verify_token"
-                type="password"
-                required
-                minLength={16}
-                maxLength={512}
-                autoComplete="new-password"
-              />
-            </Field>
-            <Field label="Versão Graph ativa no aplicativo (ex.: vXX.0)">
-              <input
-                name="graph_version"
-                pattern="v[0-9]+\.0"
-                required
-                placeholder="Consulte o painel Meta"
-              />
-            </Field>
-            <Submit busy={busy || !manage}>Salvar aplicativo Meta</Submit>
-          </form>
+          <div className="settings-body">
+            <p>
+              Token de acesso, App Secret, token de verificação e versão Graph
+              são configurados no backend. Em Meus números, informe apenas WABA
+              ID e Phone Number ID.
+            </p>
+            <p className="muted">
+              Cadastrar credenciais não autoriza disparos e não confirma
+              aprovação de templates ou registro do número.
+            </p>
+          </div>
         </Panel>
         <Panel title="Provedor de IA · OpenAI">
-          <form
-            className="settings-body"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const v = new FormData(form);
-              setBusy(true);
-              try {
-                await operations("openai.configure", {
-                  organization_id: org,
-                  api_key: v.get("api_key"),
-                });
-                form.reset();
-                await refresh();
-                toast.success("Chave OpenAI armazenada no backend.");
-              } catch (e) {
-                notifyError(e);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <p className="muted">
-              A chave é criptografada no backend e nunca volta para este
-              formulário. Configure modelo, tarifas e orçamento em cada agente.
+          <div className="settings-body">
+            <p>
+              A chave é mantida exclusivamente no backend. Modelo, personalidade
+              e orçamento continuam disponíveis na configuração de cada agente.
             </p>
-            <Field label="API Key OpenAI">
-              <input
-                name="api_key"
-                type="password"
-                minLength={10}
-                required
-                autoComplete="new-password"
-              />
-            </Field>
-            <Submit busy={busy || !manage}>Salvar chave OpenAI</Submit>
-          </form>
+          </div>
         </Panel>
       </div>
     </>

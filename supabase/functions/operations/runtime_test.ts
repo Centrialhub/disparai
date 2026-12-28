@@ -226,3 +226,142 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "operations: formulários antigos não cadastram segredos e Meta usa somente credenciais por empresa/número",
+  async () => {
+    const names = [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "CREDENTIAL_ENCRYPTION_KEY",
+      "META_GRAPH_VERSION",
+    ];
+    const old = names.map((n) => Deno.env.get(n));
+    names.forEach((n, i) =>
+      Deno.env.set(
+        n,
+        [
+          "https://backend.invalid",
+          "unit-service-key",
+          btoa("x".repeat(32)),
+          "v24.0",
+        ][i],
+      ),
+    );
+    const { encryptSecret } = await import("../_shared/security.ts");
+    const payload = await encryptSecret(
+      {
+        access_token: "provider-unit-token",
+        phone_number_id: "123456",
+        waba_id: "987654",
+      },
+      btoa("x".repeat(32)),
+    );
+    const org = "11111111-1111-4111-8111-111111111111";
+    const original = globalThis.fetch;
+    let graphCalls = 0,
+      saved = 0;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/auth/v1/user"))
+        return Response.json({
+          id: "22222222-2222-4222-8222-222222222222",
+          role: "authenticated",
+        });
+      if (url.includes("/organization_members"))
+        return Response.json({ role: "admin" });
+      if (url.includes("/rpc/load_integration_secret")) {
+        const body = JSON.parse(String(init?.body));
+        assert(body.org === org && body.secret_kind === "meta_phone:123456");
+        return Response.json(payload);
+      }
+      if (url.includes("/rpc/store_integration_secret")) {
+        assert(!String(init?.body).includes("provider-unit-token"));
+        saved++;
+        return Response.json(null);
+      }
+      if (url.includes("/connections")) {
+        if (init?.method === "POST") {
+          assert(!String(init.body).includes("provider-unit-token"));
+          return Response.json({ id: "33333333-3333-4333-8333-333333333333" });
+        }
+        return Response.json(null);
+      }
+      assert(
+        url ===
+          "https://graph.facebook.com/v24.0/987654/phone_numbers?fields=id,display_phone_number,verified_name,quality_rating&limit=100",
+      );
+      assert(init?.method === undefined || init.method === "GET");
+      assert(
+        new Headers(init?.headers).get("Authorization") ===
+          "Bearer provider-unit-token",
+      );
+      graphCalls++;
+      return Response.json({
+        data: [
+          {
+            id: "123456",
+            display_phone_number: "+5511999999999",
+            verified_name: "Empresa",
+            quality_rating: "GREEN",
+          },
+        ],
+      });
+    };
+    const request = (body: Record<string, unknown>) =>
+      new Request("https://edge.invalid", {
+        method: "POST",
+        headers: { authorization: "Bearer user-jwt" },
+        body: JSON.stringify({ organization_id: org, ...body }),
+      });
+    try {
+      for (const action of ["openai.configure", "meta.app.configure"]) {
+        const r = await operations(
+          request({ action, api_key: "attempted-browser-key" }),
+        );
+        assert(r.status === 403);
+        await r.body?.cancel();
+      }
+      let r = await operations(
+        request({
+          action: "meta.connect",
+          name: "Empresa",
+          phone_number_id: "123456",
+          waba_id: "987654",
+          access_token: "attempted-browser-token",
+        }),
+      );
+      assert(r.status === 400);
+      await r.body?.cancel();
+      assert(graphCalls === 0 && saved === 0);
+      r = await operations(
+        request({
+          action: "meta.connect",
+          name: "Empresa",
+          phone_number_id: "123456",
+          waba_id: "999999",
+        }),
+      );
+      assert(r.status === 403);
+      await r.body?.cancel();
+      assert(graphCalls === 0);
+      r = await operations(
+        request({
+          action: "meta.connect",
+          name: "Empresa",
+          phone_number_id: "123456",
+          waba_id: "987654",
+        }),
+      );
+      const response = await r.json();
+      assert(r.status === 200 && response.saved, JSON.stringify(response));
+      assert(graphCalls === 1 && saved === 1);
+      assert(!JSON.stringify(response).includes("provider-unit-token"));
+    } finally {
+      globalThis.fetch = original;
+      names.forEach((n, i) =>
+        old[i] === undefined ? Deno.env.delete(n) : Deno.env.set(n, old[i]!),
+      );
+    }
+  },
+);
