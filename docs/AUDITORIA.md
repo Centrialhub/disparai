@@ -62,7 +62,7 @@ npm run test:e2e
 npm run audit:controls
 ```
 
-A suíte cobre 35 testes Vitest, 17 testes de orquestração, 18 testes Deno (incluindo os parsers), 37 verificações agrupadas de PostgreSQL e 17 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
+A suíte cobre 35 testes Vitest, 17 testes de orquestração, 19 testes Deno (incluindo os parsers), 37 verificações agrupadas de PostgreSQL e 17 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
 
 Os testes Playwright verificam todas as rotas, cadastro/empresa/contato, importação CSV e XLSX, persistência por recarga de agentes e conhecimento, transferência humana, observações, campanha sem disparo, CRUD de automações, bloqueio de atendente e responsividade dos novos módulos a 390 px. O build sem variáveis de publicação também é testado, incluindo falha de configuração e nova tentativa.
 
@@ -70,7 +70,7 @@ A instalação remota usa migrations incrementais `202612280003` a `202612280011
 
 ## Bloqueios antes da homologação de envios
 
-1. Configurar em **Integrações** o aplicativo Meta (App Secret, token de verificação e versão Graph realmente suportada).
+1. Configurar em **Integrações** um aplicativo Meta dedicado ao DisparAI (App Secret, token de verificação e versão Graph realmente suportada), sem substituir callbacks utilizados pela CentrialHub/Evolution.
 2. Configurar o número e token Meta, confirmar registro/permissões e sincronizar template aprovado. Se usar Evolution, fornecer a URL/versão real e autorizar apenas as instâncias desejadas na allowlist do backend.
 3. Cadastrar contatos com consentimento verificável. Nenhum consentimento é criado pela importação.
 4. Para IA, cadastrar a chave OpenAI e configurar modelo, tarifas atuais, orçamento, conhecimento confirmado e agente publicado.

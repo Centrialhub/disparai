@@ -30,12 +30,27 @@ export async function generate(
     throw new SafeError(
       "Configure modelo, orçamento e tarifas por milhão de tokens antes de testar ou ativar a IA.",
     );
+  const last = history.at(-1)?.content ?? "";
+  if (
+    /^(oi|ol[aá]|bom dia|boa tarde|boa noite|tudo bem|oi tudo bem|ol[aá] tudo bem)[\s!,.?]*$/i.test(
+      last.trim(),
+    )
+  ) {
+    return {
+      reply: String(config.greeting || "Olá! Como posso ajudar?").slice(
+        0,
+        1000,
+      ),
+      handoff: false,
+      usage: { input_tokens: 0, output_tokens: 0, estimated_cost: 0 },
+      sources: [],
+    };
+  }
   const key = await credentials<{ api_key: string }>(
     db,
     agent.organization_id,
     "openai",
   );
-  const last = history.at(-1)?.content ?? "";
   const knowledge = await rpc(db, "search_knowledge", {
     org: agent.organization_id,
     query_text: last.slice(0, 1000),

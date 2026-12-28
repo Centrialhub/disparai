@@ -2,7 +2,7 @@
 
 ## Meta Cloud API
 
-Em Integrações, cadastre App Secret, token de verificação com pelo menos 16 caracteres e versão Graph suportada pelo seu aplicativo. O backend criptografa esses dados por empresa. Copie a URL de callback exibida, confirme-a no aplicativo Meta e assine o campo `messages`. O handshake verifica o token e os POSTs verificam a assinatura HMAC do corpo bruto antes de persistir eventos.
+Em Integrações, cadastre App Secret, token de verificação com pelo menos 16 caracteres e versão Graph suportada pelo seu aplicativo. O backend criptografa esses dados por empresa. Use um aplicativo Meta dedicado ao DisparAI ou uma assinatura adicional autorizada, sem substituir callbacks usados pela CentrialHub/Evolution. Copie a URL de callback exibida, confirme-a nesse aplicativo Meta e assine o campo `messages`. O handshake verifica o token e os POSTs verificam a assinatura HMAC do corpo bruto antes de persistir eventos.
 
 Em Meus números, conecte Meta Cloud com nome, WABA ID, Phone Number ID e Access Token. O backend consulta a relação WABA/número e os dados comerciais retornados pela Meta. Isso não registra ou migra um número e não altera uma instância Evolution. Um número já vinculado a Evolution deve usar a configuração Meta da conexão existente.
 

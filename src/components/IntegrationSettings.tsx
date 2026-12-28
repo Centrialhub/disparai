@@ -84,8 +84,9 @@ export function IntegrationSettings({ org }: { org: string | null }) {
             />
           </Field>
           <small>
-            Configure esta URL no aplicativo Meta e assine o campo messages. Use
-            o mesmo token de verificação cadastrado abaixo.
+            Use um aplicativo Meta dedicado ao DisparAI e assine o campo
+            messages. Não substitua callbacks usados pela CentrialHub ou
+            Evolution. Use o mesmo token de verificação cadastrado abaixo.
           </small>
         </div>
       </Panel>

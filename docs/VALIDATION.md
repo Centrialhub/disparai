@@ -7,7 +7,7 @@ O relatório completo está em [AUDITORIA.md](AUDITORIA.md), incluindo matriz de
 | ESLint, TypeScript, build | Código frontend e scripts; compilação de produção                                                                                                                     |
 | Vitest                    | 35 testes de contatos, importação, configuração pública e segurança                                                                                                   |
 | Node                      | 17 testes dos instaladores e proteções da API administrativa                                                                                                          |
-| Deno                      | 18 testes de gateway, operações protegidas, worker bloqueado, assinatura Meta, payload e parsers PDF/DOCX                                                             |
+| Deno                      | 19 testes de gateway, operações protegidas, worker bloqueado, assinatura Meta, payload e parsers PDF/DOCX                                                             |
 | PostgreSQL 17             | 37 verificações agrupadas; isolamento, permissões, concorrência com sessões distintas, fila, idempotência, conhecimento, relatórios, pausa da IA e atendimento humano |
 | Playwright                | 17 testes; todas as rotas, persistência com API simulada, CSV/XLSX, controle humano, automações, permissões e responsividade                                          |
 | Supabase remoto           | Metadados, RLS, migrations, funções e Cron; fixtures transacionais revertidas; saúde sem processamento                                                                |

@@ -431,8 +431,9 @@ export function Agents({ org }: { org: string | null }) {
         {step === 6 && (
           <>
             <p className="notice">
-              O teste consome a API real de IA, sem enviar nada ao WhatsApp.
-              Salve as alterações antes de testar.
+              O teste pode consumir a API real de IA, sem enviar nada ao
+              WhatsApp. Saudações configuradas e encaminhamentos por regra não
+              chamam o modelo. Salve as alterações antes de testar.
             </p>
             <div className="sandbox-history">
               {history.map((m, i) => (

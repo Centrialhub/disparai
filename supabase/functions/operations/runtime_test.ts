@@ -1,3 +1,5 @@
+import { generate } from "../_shared/ai.ts";
+import type { DB } from "../_shared/runtime.ts";
 import { handler as operations } from "./index.ts";
 import { handler as worker } from "../worker/index.ts";
 import { handler as webhook } from "../whatsapp-webhook/index.ts";
@@ -189,5 +191,38 @@ Deno.test(
     }
     assert(failed);
     assert(textPayload("+5511999999999", "Olá").type === "text");
+  },
+);
+
+Deno.test(
+  "IA responde saudação configurada sem transferir por ausência de resultado na busca",
+  async () => {
+    const c = context();
+    try {
+      const result = await generate(
+        {} as DB,
+        {
+          id: "test-agent",
+          organization_id: "test-org",
+          budget: 1,
+          configuration: {
+            model: "model-test",
+            input_rate: 1,
+            output_rate: 1,
+            max_tokens: 500,
+            greeting: "Olá, sou a assistente da empresa. Como posso ajudar?",
+          },
+        },
+        [{ role: "user", content: "Olá!" }],
+      );
+      assert(
+        result.reply === "Olá, sou a assistente da empresa. Como posso ajudar?",
+      );
+      assert(!result.handoff);
+      assert(result.usage.input_tokens === 0);
+      assert(c.calls() === 0);
+    } finally {
+      c.restore();
+    }
   },
 );
