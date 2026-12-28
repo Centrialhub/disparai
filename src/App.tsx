@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   NavLink,
   Route,
@@ -39,13 +46,30 @@ import { Loading } from "./components/common";
 import { configured, supabase } from "./lib/supabase";
 import { notifyError } from "./lib/data";
 import { Auth, ResetPassword } from "./pages/Auth";
-import { Dashboard } from "./pages/Dashboard";
-import { Contacts } from "./pages/Contacts";
-import { Campaigns, CampaignWizard } from "./pages/Campaigns";
-import { Connections } from "./pages/Connections";
-import { Templates } from "./pages/Templates";
-import { Settings as SettingsPage } from "./pages/Settings";
-import { Upcoming } from "./pages/Upcoming";
+const Dashboard = lazy(() =>
+  import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })),
+);
+const Contacts = lazy(() =>
+  import("./pages/Contacts").then((m) => ({ default: m.Contacts })),
+);
+const Campaigns = lazy(() =>
+  import("./pages/Campaigns").then((m) => ({ default: m.Campaigns })),
+);
+const CampaignWizard = lazy(() =>
+  import("./pages/Campaigns").then((m) => ({ default: m.CampaignWizard })),
+);
+const Connections = lazy(() =>
+  import("./pages/Connections").then((m) => ({ default: m.Connections })),
+);
+const Templates = lazy(() =>
+  import("./pages/Templates").then((m) => ({ default: m.Templates })),
+);
+const SettingsPage = lazy(() =>
+  import("./pages/Settings").then((m) => ({ default: m.Settings })),
+);
+const Upcoming = lazy(() =>
+  import("./pages/Upcoming").then((m) => ({ default: m.Upcoming })),
+);
 const nav = [
   { to: "/", label: "Visão geral", icon: LayoutDashboard },
   { to: "/conversas", label: "Conversas", icon: MessagesSquare, phase: 2 },
@@ -359,32 +383,34 @@ export default function App() {
           </div>
         )}
         <main className="content" key={org ?? "setup"}>
-          <Routes>
-            <Route path="/" element={<Dashboard org={org} />} />
-            <Route path="/contatos" element={<Contacts org={org} />} />
-            <Route path="/campanhas" element={<Campaigns org={org} />} />
-            <Route
-              path="/campanhas/nova"
-              element={<CampaignWizard org={org} />}
-            />
-            <Route path="/numeros" element={<Connections org={org} />} />
-            <Route path="/integracoes" element={<Connections org={org} />} />
-            <Route path="/templates" element={<Templates org={org} />} />
-            <Route
-              path="/configuracoes"
-              element={<SettingsPage org={org} onCreated={loadOrgs} />}
-            />
-            {[
-              "/conversas",
-              "/agentes",
-              "/conhecimento",
-              "/relatorios",
-              "/automacoes",
-            ].map((p) => (
-              <Route key={p} path={p} element={<Upcoming />} />
-            ))}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              <Route path="/" element={<Dashboard org={org} />} />
+              <Route path="/contatos" element={<Contacts org={org} />} />
+              <Route path="/campanhas" element={<Campaigns org={org} />} />
+              <Route
+                path="/campanhas/nova"
+                element={<CampaignWizard org={org} />}
+              />
+              <Route path="/numeros" element={<Connections org={org} />} />
+              <Route path="/integracoes" element={<Connections org={org} />} />
+              <Route path="/templates" element={<Templates org={org} />} />
+              <Route
+                path="/configuracoes"
+                element={<SettingsPage org={org} onCreated={loadOrgs} />}
+              />
+              {[
+                "/conversas",
+                "/agentes",
+                "/conhecimento",
+                "/relatorios",
+                "/automacoes",
+              ].map((p) => (
+                <Route key={p} path={p} element={<Upcoming />} />
+              ))}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </main>
         <footer className="app-footer">
           <span>© {new Date().getFullYear()} Disparai · IntegraLabs</span>

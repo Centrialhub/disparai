@@ -4,7 +4,7 @@ Plataforma multiempresa de campanhas oficiais pelo WhatsApp. React 19, TypeScrip
 
 ## Estado desta entrega
 
-A fundação da Fase 1 está implementada com operações reais de banco e adaptadores de backend. **Ainda não é uma instalação de produção pronta para disparos.** O projeto Supabase independente ainda precisa ser criado pelo proprietário; a URL e a versão da Evolution instalada não foram fornecidas. Nenhum banco remoto, instância existente ou conexão da CentrialHub foi alterado. Nenhuma mensagem foi enviada.
+A fundação da Fase 1 está implementada com operações reais de banco e adaptadores de backend. **Ainda não é uma instalação de produção pronta para disparos.** O projeto Supabase independente já foi criado e a conexão pública foi validada. A aplicação das migrations e o deploy do backend ainda estão pendentes; a URL e a versão da Evolution instalada não foram fornecidas. Nenhum banco remoto, instância existente ou conexão da CentrialHub foi alterado. Nenhuma mensagem foi enviada.
 
 Implementado:
 
@@ -34,6 +34,18 @@ npm run dev
 Sem `.env`, a aplicação abre no estado de configuração inicial e impede gravações; não cria uma sessão fictícia nem persiste dados de negócio em localStorage. O tema visual é a única preferência persistida localmente.
 
 A aplicação usa a porta 3000. Abra uma prévia do ambiente somente quando solicitado. Cada tarefa na nuvem já é isolada; utilize este checkout, sem criar worktrees desnecessárias.
+
+## Instalar o banco pelo painel do Supabase
+
+A chave pública conecta o aplicativo; ela não permite criar tabelas ou publicar Edge Functions. Como esta sessão não possui credencial administrativa Supabase, a instalação pode ser feita pelo SQL Editor do projeto já aberto pelo proprietário:
+
+```bash
+npm run db:bundle
+```
+
+O comando gera `supabase/INSTALAR-DISPARAI.sql`, sem credenciais. Copie o conteúdo completo para uma nova consulta no SQL Editor do projeto Disparai e execute. O arquivo reúne as migrations em uma transação, aplica RLS e cria buckets privados. Não envia mensagens e não altera a Evolution. O arquivo gerado é validado pelo teste PostgreSQL. Não repita no mesmo banco se já houver uma estrutura instalada.
+
+Se a instalação for manual, antes de adotar `supabase db push` use `supabase migration repair --status applied 202612280001 202612280002` no projeto correto para registrar essas versões no histórico da CLI. Escolha instalação manual ou via CLI; não execute ambas sem conciliar o histórico.
 
 ## Preparar o Supabase e as integrações
 

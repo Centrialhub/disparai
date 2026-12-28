@@ -17,7 +17,8 @@
     "test:e2e": "playwright test",
     "check:edge": "deno check supabase/functions/gateway/index.ts",
     "format": "prettier --write src tests scripts *.ts *.js *.json *.html docs/*.md README.md",
-    "test:edge": "deno test --allow-env supabase/functions/gateway/index_test.ts"
+    "test:edge": "deno test --allow-env supabase/functions/gateway/index_test.ts",
+    "db:bundle": "node scripts/bundle-db.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^6.0.1",

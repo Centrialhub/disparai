@@ -9,3 +9,6 @@ coverage/
 test-results/
 playwright-report/
 *.tsbuildinfo
+
+# Generated from migrations by npm run db:bundle
+supabase/INSTALAR-DISPARAI.sql

@@ -17,8 +17,14 @@ Os testes de concorrência usam conexões PostgreSQL independentes. Não são Pr
 
 As capturas desktop/mobile ficam em test-results (ignorado pelo Git). Não usam dados reais nem exibem indicadores inventados.
 
+## Atualização: conexão pública do projeto
+
+A URL e a chave pública foram configuradas no ambiente. O destino corresponde ao projeto independente `benxvkkscvnouuosdtyx`. A consulta somente de leitura a `/auth/v1/settings` retornou HTTP 200. A consulta à tabela organizations retornou HTTP 404 / PGRST205: a API ainda não encontra a estrutura do aplicativo. Não foram criados usuários nem alterados dados remotos nesta verificação.
+
+O instalador gerado `supabase/INSTALAR-DISPARAI.sql` reúne as migrations em uma transação. A chave pública não oferece permissão administrativa para aplicar DDL ou publicar funções; a instalação remota precisa ocorrer pelo painel já autenticado do proprietário ou por uma conexão administrativa segura.
+
 ## Não validado externamente
 
-O usuário informou que ainda não criou o novo Supabase e não forneceu URL/versão da Evolution instalada. Portanto, ainda não foram executados login por e-mail real, aplicação remota de migrations, Data API/Storage HTTP reais, deploy Edge, acesso Evolution da instalação do usuário, Graph Meta com WABA real, deploy Vercel ou disparo WhatsApp.
+O novo Supabase foi criado, mas a URL/versão da Evolution instalada ainda não foi fornecida. Ainda não foram executados login por e-mail real, aplicação remota de migrations, Data API/Storage HTTP reais, deploy Edge, acesso Evolution da instalação do usuário, Graph Meta com WABA real, deploy Vercel ou disparo WhatsApp.
 
 A transferência humana testada cobre o estado no banco e compare-and-swap. Não valida um motor de IA em execução: o motor pertence à Fase 3. A unicidade de webhook foi testada no banco; não existe endpoint de webhook da Fase 2 nesta entrega. Nada foi enviado, nenhuma conexão existente foi alterada e a CentrialHub não foi acessada.
