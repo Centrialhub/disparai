@@ -1,70 +1,33 @@
-# Integrações e segurança
+# Integrações operacionais
 
-## Superfície implementada
+## Meta Cloud API
 
-Todas as operações de integração são POSTs autenticados à Edge Function `gateway` com `action` e `organization_id`. O handler valida o JWT por `auth.getUser`, exige associação admin da empresa e valida o corpo com Zod. Não usa o organization_id como prova de autorização. Não aceita um user_id fornecido pelo cliente para essa verificação.
+Em Integrações, cadastre App Secret, token de verificação com pelo menos 16 caracteres e versão Graph suportada pelo seu aplicativo. O backend criptografa esses dados por empresa. Copie a URL de callback exibida, confirme-a no aplicativo Meta e assine o campo `messages`. O handshake verifica o token e os POSTs verificam a assinatura HMAC do corpo bruto antes de persistir eventos.
 
-| Ação                | Provedor                                        | Efeito                                                                             |
-| ------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------- |
-| evolution.configure | GET `/`                                         | Testa versão e salva credencial cifrada                                            |
-| evolution.sync      | GET `/instance/fetchInstances?instanceName=...` | Consulta somente os nomes autorizados e persiste metadados oficiais                |
-| evolution.create    | POST `/instance/create`                         | Cria nova instância WHATSAPP-BUSINESS após confirmação; recusa nomes já existentes |
-| meta.configure      | GET `/{waba_id}/phone_numbers`                  | Confirma a relação número/conta e salva acesso cifrado                             |
-| templates.sync      | GET `/{waba_id}/message_templates`              | Sincroniza todas as páginas, aplicando um snapshot transacional                    |
-| templates.create    | POST `/{waba_id}/message_templates`             | Envia um novo template de texto para análise                                       |
+Em Meus números, conecte Meta Cloud com nome, WABA ID, Phone Number ID e Access Token. O backend consulta a relação WABA/número e os dados comerciais retornados pela Meta. Isso não registra ou migra um número e não altera uma instância Evolution. Um número já vinculado a Evolution deve usar a configuração Meta da conexão existente.
 
-Os contratos Evolution foram revisados no código-fonte oficial 2.4.0, commit registrado em SOURCES.md. Isso não comprova a versão instalada do proprietário. Outras versões são bloqueadas até validação do contrato correspondente. Nenhum endpoint Evolution foi inferido a partir de uma interface de terceiros.
+O envio usa `POST /{phone-number-id}/messages` na versão Graph configurada. Templates usam `/{waba-id}/message_templates`; aprovação nunca é simulada. A exclusão é real, exige confirmação e preserva o registro histórico local como DELETED após confirmação da API.
 
-O Graph usa exclusivamente `https://graph.facebook.com` com versão explícita no backend e IDs numéricos validados. Paginação utiliza somente o cursor codificado: URLs retornadas em `paging.next` nunca são acessadas diretamente. A sincronização admite até 20 páginas de 100 templates; se o limite for atingido, falha sem substituir o snapshot anterior. A operação não simula aprovação. Um template removido da Meta torna-se UNAVAILABLE localmente.
+## Evolution
 
-Não há chamadas a `/messages`, APIs não oficiais, coleta de grupos ou n8n. O cadastro oficial usa integration WHATSAPP-BUSINESS, token Meta, Phone Number ID em `number`, WABA ID em `businessId` e qrcode=false, conforme o contrato consultado. A resposta completa da Evolution nunca é devolvida ao navegador porque pode conter tokens.
+O adaptador existente permanece limitado à versão 2.4.0 que teve seu contrato consultado. Configure `EVOLUTION_ALLOWED_ORIGIN` no backend com a origem HTTPS exata e `EVOLUTION_EXPECTED_VERSION` somente depois de conferir a instalação. A interface envia URL, chave e lista de nomes autorizados; os testes e a sincronização são de leitura. Novas instâncias exigem confirmação; instâncias existentes nunca são sobrescritas pelo cadastro.
 
-## Credenciais
+Esta auditoria não conectou, alterou ou reiniciou instâncias. Uma versão diferente exige validar e adaptar o contrato antes de liberar; não basta mudar uma string de versão.
 
-API keys e tokens são mantidos apenas em memória durante o formulário e transmitidos por HTTPS à função. São apagados do formulário ao fechar o diálogo. Não são retornados pelas consultas públicas, armazenados no localStorage ou adicionados ao bundle. A chave pública Supabase não é um segredo; todos os dados requerem Auth/RLS.
+## Fila, agendamento e webhooks
 
-Os segredos são criptografados com AES-256-GCM, IV aleatório de 12 bytes por gravação e chave exclusiva do backend. `private.integration_credentials` não é schema exposto no PostgREST. Somente RPCs restritas ao service_role podem ler ou gravar o ciphertext. A chave mestra não fica no banco. Rotação requer uma operação administrativa de recifragem antes da troca definitiva; ainda não há assistente automático de rotação.
+O script `npm run supabase:operations -- --plan` não modifica o projeto. `--apply` aplica apenas migrations ainda ausentes no projeto DISPARAI e publica as funções. O script mantém **OUTBOUND_ENABLED=false**, preserva a chave de criptografia, cria o token exclusivo do worker se ausente e configura um Cron de um minuto usando Vault.
 
-O backend não registra corpos de requisições, credenciais ou respostas brutas em logs. Erros ao usuário são sanitizados. Configure retenção e acesso aos logs da plataforma conforme LGPD.
+O cron chama `worker` com token privado por uma função privada e pela extensão HTTP síncrona. O segredo não é colocado na fila gerenciada pg_net. A chamada tem timeout de 95 segundos e ocupa uma conexão do banco durante a execução. O worker reserva até 2 respostas e 2 mensagens de campanha por execução, além de 1 geração de IA; não faz varredura infinita. Há uma reserva global de execução e reservas por item/conversa. Requisições com resultado incerto não são repetidas automaticamente. Pausa/cancelamento impedem novos claims; mensagens já em trânsito precisam terminar ou expirar com estado incerto.
 
-## Destinos externos e SSRF
+Para liberar envio real é necessária autorização operacional e `OUTBOUND_ENABLED=true`. A ativação da campanha também exige confirmação na interface. Implantar funções, cadastrar credenciais ou receber webhooks não autoriza o envio por si só.
 
-A URL submetida precisa ser a origem HTTPS exata previamente autorizada em EVOLUTION_ALLOWED_ORIGIN pelo operador do backend. São rejeitados credenciais na URL, caminhos, query, fragmento, portas alternativas, localhost, IPs literais e nomes internos. O DNS precisa resolver exclusivamente para endereços públicos. Fetch não segue redirecionamentos. O código não é um proxy de URLs arbitrárias.
+## IA e conhecimento
 
-A origem autorizada deve ser um domínio confiável sob controle do responsável. A aplicação não oferece um resolvedor com pinagem de IP/TLS: para um cenário com DNS hostil ou domínios controlados por terceiros, é necessário um proxy de saída com resolução/pinagem e bloqueio de redes privadas antes de permitir esse domínio. Não altere a allowlist para um host não confiável.
+OpenAI usa Responses API com `store:false`; somente texto/contexto e conhecimento da empresa são enviados, sem tokens de integração. O orçamento é reservado antes da chamada e atualizado com tokens retornados; uma chamada incerta mantém reserva conservadora. As tarifas são informadas pelo administrador e não presumidas pelo produto.
 
-## Isolamento e permissões
+A configuração publicada gera uma versão. Atendimento humano, falta de conhecimento, limites, falhas de provedor e descadastro interrompem a IA. A versão de controle é conferida ao finalizar a geração e novamente ao reservar a resposta para envio.
 
-Todas as tabelas de negócio contêm organization_id e têm RLS ativada. Foreign keys compostas incluem organization_id, impedindo referenciar um contato, template ou agente de outra empresa. `has_role` é uma função SECURITY DEFINER com search_path vazio, retorna somente um booleano e consulta uma associação mantida exclusivamente pelo backend/operador.
+Documentos ficam no Storage privado. O processador aceita PDF com texto, TXT e DOCX de até 5 MB e 200.000 caracteres extraídos. A indexação usa PostgreSQL FTS em português. PDF digitalizado precisa OCR externo e retorna falha explícita; o sistema não presume ter lido seu conteúdo.
 
-A service_role ultrapassa RLS, por isso a Edge Function verifica a associação admin antes de toda operação e inclui organization_id nas consultas. Credenciais são armazenadas separadamente por empresa e conexão. Superadministradores de plataforma são definidos em schema privado; para integrações, também precisam de vínculo admin explícito com a empresa, evitando acesso implícito a todos os provedores.
-
-Atendentes podem ler registros da empresa; não podem gerenciar a base de campanhas nem credenciais. Supervisores gerenciam contatos e campanhas. Administradores gerenciam integrações e podem excluir dados pessoais. O cliente não pode alterar aprovação de template, status de envio, associação de membros ou logs de auditoria.
-
-## Consentimento e LGPD
-
-Cadastro/importação nunca implica consentimento. `record_consent` exige origem, evidência, data e usuário autenticado; rejeita data futura. A evidência deve apontar para uma autorização verificável: o sistema registra o que o operador declara, sem afirmar ter validado juridicamente a origem.
-
-`prepare_campaign` bloqueia a campanha e os contatos, valida conexão, template e autorização ativa e exclui opt-outs. Enfileira com chave única campanha/contato e não realiza disparos. `opt_out` bloqueia o contato, revoga consentimentos ativos e cancela itens pendentes. Reconsentimento de um contato descadastrado exige um fluxo específico ainda não implementado; o cliente não o reativa implicitamente.
-
-`erase_contact` exige admin, bloqueia envios leased/uncertain e remove os vínculos/históricos associados por cascata. A auditoria retém IDs e ações, sem copiar dados cadastrais. Nesta fase não existem documentos de contato, arquivos de mensagens recebidas ou payloads reais de webhook. Quando forem implementados, o processo de eliminação deverá também remover mídia associada, conteúdo de webhooks e dados em backups conforme a política de retenção. A exportação atual cobre campos cadastrais; o pacote completo de histórico de atendimento será implementado com o Inbox.
-
-## Webhooks e despacho — Fase 2
-
-**Não há endpoint de webhook público nem worker de envio implementado nesta entrega.** Não configure webhooks para um endpoint fictício. A tabela webhook_events e a unicidade por empresa/provedor/evento preparam a idempotência, mas não constituem validação da assinatura Meta.
-
-Antes de habilitar o despacho, implementar e testar:
-
-1. Challenge de verificação e autenticação HMAC do corpo bruto com app secret Meta. Evolution deve usar mecanismo de autenticidade documentado na versão instalada; usar rota nova por empresa sem sobrescrever a configuração existente.
-2. Identificação de empresa a partir do número/conta registrada no backend, nunca a partir de um organization_id arbitrário do remetente.
-3. Persistência idempotente do evento antes do processamento e atualização monotônica de status por mensagem.
-4. Claim de pequenos lotes com FOR UPDATE SKIP LOCKED, leases, limites de concorrência e respeito a pausa/cancelamento.
-5. Nova verificação de consentimento, opt-out, status da campanha e template imediatamente antes de enviar.
-6. Resultados ambíguos marcados uncertain, sem reenvio automático. Reconciliação com o provedor antes de decidir qualquer nova tentativa.
-7. Janela Meta de 24h e templates aprovados fora dela, limites e políticas oficiais.
-
-## IA e transferência — Fase 3
-
-O banco já oferece take_conversation com compare-and-swap de control_version. Duas sessões concorrentes não assumem a mesma versão; a transferência humana muda control para human e incrementa a versão. O cliente não pode atribuir control=ai por essa RPC.
-
-Isso é uma proteção de estado preparada para o motor, não um motor de IA implementado. Antes de enviar respostas, a Fase 3 deverá adquirir um bloqueio/lease por conversa, recuperar contexto com separação de instruções e conteúdo não confiável e verificar novamente control, control_version, consentimento, limites e janela antes do envio. Deve coordenar a transferência humana com mensagens já em trânsito e nunca prometer cancelar uma chamada externa já iniciada.
+Consulte [AUDITORIA.md](AUDITORIA.md) para as limitações atuais e a distinção entre testes internos e homologação real.

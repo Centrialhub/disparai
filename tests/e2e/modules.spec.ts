@@ -1,0 +1,494 @@
+import { test, expect, type Page } from "@playwright/test";
+const org = "11111111-1111-4111-8111-111111111111",
+  user = "22222222-2222-4222-8222-222222222222",
+  contact = "33333333-3333-4333-8333-333333333333",
+  connection = "44444444-4444-4444-8444-444444444444",
+  template = "55555555-5555-4555-8555-555555555555",
+  conversation = "66666666-6666-4666-8666-666666666666";
+type RecordData = Record<string, unknown>;
+async function backend(page: Page, role = "admin") {
+  const userData = {
+    id: user,
+    email: "teste@example.com",
+    aud: "authenticated",
+    role: "authenticated",
+    created_at: "2026-01-01T00:00:00Z",
+    user_metadata: { display_name: "Operador de teste" },
+  };
+  await page.addInitScript(
+    ({ userData }) => {
+      if (!localStorage.getItem("sb-benxvkkscvnouuosdtyx-auth-token"))
+        localStorage.setItem(
+          "sb-benxvkkscvnouuosdtyx-auth-token",
+          JSON.stringify({
+            access_token: "e2e-access-token",
+            refresh_token: "e2e-refresh-token",
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            token_type: "bearer",
+            user: userData,
+          }),
+        );
+    },
+    { userData },
+  );
+  const row = (values: RecordData) => ({
+    id: crypto.randomUUID(),
+    organization_id: org,
+    created_at: "2026-01-01T00:00:00Z",
+    ...values,
+  });
+  const tables: Record<string, RecordData[]> = {
+    organizations: [row({ id: org, name: "Empresa de teste", settings: {} })],
+    organization_members: [{ organization_id: org, user_id: user, role }],
+    contacts: [
+      row({
+        id: contact,
+        name: "Contato autorizado",
+        phone: "+5511999999999",
+        source: "manual",
+      }),
+    ],
+    contact_consents: [
+      row({
+        contact_id: contact,
+        granted_at: "2020-01-01T00:00:00Z",
+        revoked_at: null,
+      }),
+    ],
+    connections: [
+      row({
+        id: connection,
+        name: "Número oficial",
+        provider: "meta",
+        status: "open",
+        phone_number_id: "123456",
+      }),
+    ],
+    templates: [
+      row({
+        id: template,
+        connection_id: connection,
+        name: "boas_vindas",
+        status: "APPROVED",
+        language: "pt_BR",
+        category: "UTILITY",
+        components: [{ type: "BODY", text: "Olá! Bem-vindo." }],
+      }),
+    ],
+    conversations: [
+      row({
+        id: conversation,
+        contact_id: contact,
+        connection_id: connection,
+        control: "ai",
+        control_version: 0,
+        last_customer_message_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        unread_count: 1,
+      }),
+    ],
+    messages: [
+      row({
+        conversation_id: conversation,
+        direction: "inbound",
+        sender_type: "contact",
+        type: "text",
+        status: "received",
+        content: { text: { body: "Preciso de ajuda" } },
+      }),
+    ],
+  };
+  const calls: { name: string; body: RecordData }[] = [];
+  await page.route(
+    "https://benxvkkscvnouuosdtyx.supabase.co/**",
+    async (route) => {
+      const req = route.request(),
+        url = new URL(req.url()),
+        path = url.pathname;
+      if (path === "/auth/v1/user") {
+        if (req.method() === "PUT")
+          Object.assign(userData.user_metadata, req.postDataJSON().data);
+        return route.fulfill({ json: userData });
+      }
+      if (path.startsWith("/functions/v1/")) {
+        const body = req.postDataJSON();
+        calls.push({ name: body.action, body });
+        if (body.action === "readiness")
+          return route.fulfill({
+            json: {
+              outbound_enabled: false,
+              webhook_configured: false,
+              graph_version_configured: false,
+              openai_configured: false,
+              webhook_url: "https://example.test/webhook",
+            },
+          });
+        return route.fulfill({
+          status: 503,
+          json: { error: "Configure a integração antes de continuar." },
+        });
+      }
+      if (path.startsWith("/rest/v1/rpc/")) {
+        const name = path.split("/").pop()!,
+          body = req.postDataJSON();
+        calls.push({ name, body });
+        if (name === "has_role")
+          return route.fulfill({ json: body.roles.includes(role) });
+        if (name === "manage_resource") {
+          const table = (
+            {
+              agent: "ai_agents",
+              base: "knowledge_bases",
+              document: "knowledge_documents",
+              automation: "automation_rules",
+            } as Record<string, string>
+          )[body.resource];
+          tables[table] ??= [];
+          const id = body.record_id ?? crypto.randomUUID();
+          if (body.operation === "delete")
+            tables[table] = tables[table].filter((r) => r.id !== id);
+          else {
+            const existing = tables[table].find((r) => r.id === id);
+            const values = {
+              ...body.data,
+              id,
+              status: body.resource === "document" ? "ready" : "draft",
+              active: body.data?.active ?? true,
+            };
+            if (existing) Object.assign(existing, values);
+            else tables[table].push(row(values));
+          }
+          return route.fulfill({ json: id });
+        }
+        if (name === "take_conversation") {
+          const c = tables.conversations[0];
+          expect(body.expected_version).toBe(c.control_version);
+          c.control = body.desired;
+          c.control_version = Number(c.control_version) + 1;
+          c.assigned_to = user;
+          return route.fulfill({ json: c.control_version });
+        }
+        if (name === "update_conversation") {
+          if (body.note) {
+            tables.conversation_notes ??= [];
+            tables.conversation_notes.push(
+              row({ conversation_id: conversation, content: body.note }),
+            );
+          }
+          return route.fulfill({ json: null });
+        }
+        if (name === "save_campaign") {
+          tables.campaigns ??= [];
+          const id = crypto.randomUUID();
+          tables.campaigns.push(
+            row({
+              id,
+              name: body.campaign_name,
+              status: "draft",
+              scheduled_at: body.scheduled,
+              agent_id: body.agent,
+              connection_id: body.connection,
+              template_id: body.template,
+              variables: body.variables_data,
+            }),
+          );
+          return route.fulfill({ json: id });
+        }
+        if (name === "report_summary")
+          return route.fulfill({
+            json: {
+              campaigns: 0,
+              outbound: 0,
+              delivered: 0,
+              read: 0,
+              inbound: 1,
+              failed: 0,
+              human: 1,
+              ai: 0,
+              qualified: 0,
+              tokens: 0,
+              ai_cost: 0,
+              meta_cost: null,
+              campaign_results: [],
+              by_number: [],
+              by_agent: [],
+            },
+          });
+        return route.fulfill({ json: null });
+      }
+      if (path.startsWith("/rest/v1/")) {
+        let rows = tables[path.split("/").pop()!] ?? [];
+        for (const [key, value] of url.searchParams) {
+          if (value.startsWith("eq."))
+            rows = rows.filter((r) => String(r[key]) === value.slice(3));
+        }
+        const data =
+          url.searchParams.get("select") === "settings"
+            ? (rows[0] ?? {})
+            : rows;
+        return route.fulfill({
+          json: data,
+          headers: {
+            "content-range": `0-${Math.max(0, rows.length - 1)}/${rows.length}`,
+          },
+        });
+      }
+      return route.abort();
+    },
+  );
+  return { tables, calls };
+}
+test("todas as rotas autenticadas renderizam sem telas ilustrativas ou erros de JavaScript", async ({
+  page,
+}) => {
+  await backend(page);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const [path, title] of [
+    ["/", "Seu próximo grande resultado começa aqui."],
+    ["/conversas", "Conversas"],
+    ["/campanhas", "Campanhas"],
+    ["/agentes", "Agentes de IA"],
+    ["/conhecimento", "Base de conhecimento"],
+    ["/contatos", "Contatos"],
+    ["/templates", "Templates"],
+    ["/numeros", "Meus números"],
+    ["/relatorios", "Relatórios"],
+    ["/integracoes", "Integrações"],
+    ["/configuracoes", "Configurações"],
+    ["/automacoes", "Automações"],
+  ]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("heading", { name: title, exact: true, level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Esta área ainda não está habilitada.", { exact: false }),
+    ).toHaveCount(0);
+  }
+  await page.goto("/configuracoes");
+  await expect(
+    page.getByLabel("Nome de exibição", { exact: true }),
+  ).toHaveValue("Operador de teste");
+  await page
+    .getByLabel("Nome de exibição", { exact: true })
+    .fill("Operador atualizado");
+  await page
+    .getByRole("button", { name: "Salvar perfil", exact: true })
+    .click();
+  await expect(
+    page.getByText("Perfil atualizado.", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByLabel("Nome de exibição", { exact: true }),
+  ).toHaveValue("Operador atualizado");
+  await expect(page.locator(".user-menu")).toContainText("Operador atualizado");
+  expect(errors).toEqual([]);
+});
+test("agente e conteúdo persistem após atualizar a página", async ({
+  page,
+}) => {
+  await backend(page);
+  await page.goto("/agentes");
+  await page.getByRole("button", { name: "Novo agente", exact: true }).click();
+  await page.getByLabel("Nome do agente").fill("Agente operacional");
+  await page
+    .getByLabel("Como o agente deve se apresentar?")
+    .fill("Sou o assistente da empresa.");
+  await page
+    .getByRole("button", { name: "Salvar rascunho", exact: true })
+    .click();
+  await expect(
+    page.getByText("Rascunho salvo.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("cell", { name: "Agente operacional", exact: true }),
+  ).toBeVisible();
+  await page.goto("/conhecimento");
+  await page.getByLabel("Nova categoria").fill("Produtos");
+  await page
+    .getByRole("button", { name: "Criar categoria", exact: true })
+    .click();
+  await expect(
+    page.getByText("Categoria criada.", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Adicionar conteúdo", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("Título", { exact: true })
+    .fill("Informações confirmadas");
+  await dialog
+    .getByLabel("Texto confirmado")
+    .fill("Nosso atendimento funciona de segunda a sexta.");
+  await dialog
+    .getByRole("button", { name: "Salvar conteúdo", exact: true })
+    .click();
+  await page.reload();
+  await expect(
+    page.getByRole("cell", { name: /Informações confirmadasAtivo/ }),
+  ).toBeVisible();
+});
+test("assumir atendimento pausa IA e salva observação sem enviar mensagem", async ({
+  page,
+}) => {
+  const { calls } = await backend(page);
+  await page.goto("/conversas");
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  await expect(
+    page.getByText("Preciso de ajuda", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Assumir / pausar IA", exact: true })
+    .click();
+  await expect(
+    page.getByText("Controle humano", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enviar resposta", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByLabel("Nova observação")
+    .fill("Contato em atendimento humano.");
+  await page
+    .getByRole("button", { name: "Salvar observação", exact: true })
+    .click();
+  await expect(
+    page
+      .locator(".internal-note")
+      .filter({ hasText: "Contato em atendimento humano." }),
+  ).toBeVisible();
+  expect(
+    calls.some(
+      (c) => c.name === "take_conversation" && c.body.desired === "human",
+    ),
+  ).toBe(true);
+  expect(calls.some((c) => c.name === "enqueue_reply")).toBe(false);
+});
+test("campanha salva rascunho persistente e não inicia disparos", async ({
+  page,
+}) => {
+  const { calls } = await backend(page);
+  await page.goto("/campanhas/nova");
+  await page.getByLabel("Nome da campanha").fill("Campanha auditada");
+  await page.getByLabel(/Contato autorizado/).check();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Número oficial", exact: true })
+    .selectOption(connection);
+  await page
+    .getByRole("combobox", { name: "Template aprovado", exact: true })
+    .selectOption(template);
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Salvar campanha como rascunho", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Rascunho salvo com sucesso",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.goto("/campanhas");
+  await expect(
+    page.getByRole("cell", { name: "Campanha auditada", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Ativar envio", exact: true }),
+  ).toBeDisabled();
+  expect(calls.filter((c) => c.name === "save_campaign")).toHaveLength(1);
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+});
+test("automações criam, editam e excluem regras persistentes", async ({
+  page,
+}) => {
+  await backend(page);
+  await page.goto("/automacoes");
+  await page.getByRole("button", { name: "Nova regra", exact: true }).click();
+  await page.getByLabel("Nome da regra").fill("Pausar no pedido humano");
+  await page
+    .getByRole("combobox", { name: "Gatilho", exact: true })
+    .selectOption("human_requested");
+  await page.getByLabel("Ativar regra").check();
+  await page.getByRole("button", { name: "Salvar regra", exact: true }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("cell", { name: "Pausar no pedido humano", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: "Editar Pausar no pedido humano",
+      exact: true,
+    })
+    .click();
+  await page.getByLabel("Nome da regra").fill("Encaminhar para equipe");
+  await page.getByRole("button", { name: "Salvar regra", exact: true }).click();
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("button", {
+      name: "Excluir Encaminhar para equipe",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByText("Nenhuma regra cadastrada", { exact: true }),
+  ).toBeVisible();
+});
+test("atendente não recebe controles de administração de agentes", async ({
+  page,
+}) => {
+  await backend(page, "attendant");
+  await page.goto("/agentes");
+  await expect(
+    page.getByRole("button", { name: "Novo agente", exact: true }),
+  ).toBeDisabled();
+});
+
+test("novos módulos cabem no celular com a navegação recolhida", async ({
+  page,
+}) => {
+  await backend(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of [
+    "/conversas",
+    "/agentes",
+    "/conhecimento",
+    "/automacoes",
+    "/relatorios",
+    "/integracoes",
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("main h1")).toBeVisible();
+    const sizes = await page.evaluate(() => ({
+      width: innerWidth,
+      scroll: document.documentElement.scrollWidth,
+    }));
+    expect(sizes.scroll, `largura em ${path}`).toBeLessThanOrEqual(sizes.width);
+  }
+});
+
+test("supervisor gerencia agentes mas não altera credenciais administrativas", async ({
+  page,
+}) => {
+  await backend(page, "supervisor");
+  await page.goto("/agentes");
+  await expect(
+    page.getByRole("button", { name: "Novo agente", exact: true }),
+  ).toBeEnabled();
+  await page.goto("/numeros");
+  await expect(
+    page.getByRole("button", { name: "Conectar Meta Cloud", exact: true }),
+  ).toBeDisabled();
+  await page.goto("/integracoes");
+  await expect(
+    page.getByRole("button", { name: "Salvar chave OpenAI", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Salvar aplicativo Meta", exact: true }),
+  ).toBeDisabled();
+});

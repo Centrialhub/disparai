@@ -1,3 +1,4 @@
+import { useAdministrator } from "../lib/operations";
 import { useState } from "react";
 import { FileCheck2, Plus, RefreshCw, Eye } from "lucide-react";
 import { toast } from "sonner";
@@ -27,9 +28,11 @@ export function Templates({ org }: { org: string | null }) {
   const [detail, setDetail] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const [body, setBody] = useState("");
+  const [advanced, setAdvanced] = useState("");
+  const manage = useAdministrator(org);
   const filtered = rows.filter(
     (t) =>
-      String(t.name).includes(search) &&
+      String(t.name).toLowerCase().includes(search.toLowerCase()) &&
       (!category || t.category === category) &&
       (!language || t.language === language) &&
       (!connection || t.connection_id === connection),
@@ -63,12 +66,12 @@ export function Templates({ org }: { org: string | null }) {
           <div className="actions">
             <Button
               variant="outline"
-              disabled={busy}
+              disabled={busy || !manage}
               onClick={() => void sync()}
             >
               <RefreshCw size={16} /> Sincronizar Meta
             </Button>
-            <Button onClick={() => setOpen(true)}>
+            <Button disabled={!manage} onClick={() => setOpen(true)}>
               <Plus size={17} /> Novo template
             </Button>
           </div>
@@ -204,13 +207,17 @@ export function Templates({ org }: { org: string | null }) {
                   name: v.name,
                   category: v.category,
                   language: v.language,
-                  components: [
-                    ...(v.header
-                      ? [{ type: "HEADER", format: "TEXT", text: v.header }]
-                      : []),
-                    { type: "BODY", text: v.body },
-                    ...(v.footer ? [{ type: "FOOTER", text: v.footer }] : []),
-                  ],
+                  components: advanced.trim()
+                    ? JSON.parse(advanced)
+                    : [
+                        ...(v.header
+                          ? [{ type: "HEADER", format: "TEXT", text: v.header }]
+                          : []),
+                        { type: "BODY", text: v.body },
+                        ...(v.footer
+                          ? [{ type: "FOOTER", text: v.footer }]
+                          : []),
+                      ],
                 },
               });
               toast.success(
@@ -250,6 +257,7 @@ export function Templates({ org }: { org: string | null }) {
               <select name="category">
                 <option value="MARKETING">Marketing</option>
                 <option value="UTILITY">Utility</option>
+                <option value="AUTHENTICATION">Authentication</option>
               </select>
             </Field>
           </div>
@@ -265,7 +273,7 @@ export function Templates({ org }: { org: string | null }) {
           </Field>
           <Field
             label="Corpo da mensagem"
-            hint="Nesta entrega, novos templates são de texto fixo. Templates com mídia, variáveis e botões podem ser sincronizados da Meta."
+            hint="Use texto fixo aqui, ou preencha os componentes avançados com exemplos para variáveis, mídia e botões."
           >
             <textarea
               name="body"
@@ -278,6 +286,18 @@ export function Templates({ org }: { org: string | null }) {
           </Field>
           <Field label="Rodapé (opcional)">
             <input name="footer" maxLength={60} />
+          </Field>
+          <Field
+            label="Componentes avançados em JSON (opcional)"
+            hint="Para variáveis, botões, mídia ou Authentication, informe os componentes oficiais com exemplos exigidos pela Meta. Cabeçalhos de mídia exigem um handle já obtido pelo upload oficial da Meta."
+          >
+            <textarea
+              rows={5}
+              value={advanced}
+              onChange={(e) => setAdvanced(e.target.value)}
+              maxLength={24000}
+              placeholder='[{"type":"BODY","text":"Sua mensagem"}]'
+            />
           </Field>
           <div className="whatsapp-bubble template-preview">
             <p>{body || "Sua mensagem aparecerá aqui."}</p>
@@ -295,6 +315,36 @@ export function Templates({ org }: { org: string | null }) {
       >
         {detail && (
           <>
+            <Button
+              variant="ghost"
+              disabled={busy || !manage || detail.status === "DELETED"}
+              onClick={async () => {
+                if (
+                  !confirm(
+                    "Excluir este template na Meta? A exclusão é real e o histórico local será preservado.",
+                  )
+                )
+                  return;
+                setBusy(true);
+                try {
+                  await gateway("templates.delete", {
+                    organization_id: org,
+                    connection_id: detail.connection_id,
+                    template_id: detail.id,
+                    confirmed: true,
+                  });
+                  toast.success("Meta confirmou a exclusão.");
+                  setDetail(null);
+                  await refresh();
+                } catch (e) {
+                  notifyError(e);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Excluir na Meta
+            </Button>
             <div className="import-counts">
               <Badge>{String(detail.category)}</Badge>
               <Badge>{String(detail.language)}</Badge>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -27,12 +27,53 @@ import {
 import { useRows, notifyError } from "../lib/data";
 import { date, downloadCsv } from "../lib/utils";
 import { supabase } from "../lib/supabase";
+import { Dialog } from "../components/ui/dialog";
+import { operations, callRpc, useManager } from "../lib/operations";
+import type { Row } from "../lib/data";
 export function Campaigns({ org }: { org: string | null }) {
   const { rows, loading, error, refresh } = useRows("campaigns", org);
   const [search, setSearch] = useState("");
   const filtered = rows.filter((r) =>
     String(r.name).toLowerCase().includes(search.toLowerCase()),
   );
+  const manage = useManager(org);
+  const [enabled, setEnabled] = useState(false);
+  const [detail, setDetail] = useState<Row | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    if (org)
+      void operations("readiness", { organization_id: org })
+        .then((r) => {
+          if (live) setEnabled(r.outbound_enabled);
+        })
+        .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [org]);
+  async function prepare(id: string) {
+    if (
+      !confirm(
+        "Ativar esta campanha para envio real aos destinatários autorizados? O agendamento será respeitado.",
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const r = await operations("campaign.prepare", {
+        organization_id: org,
+        campaign_id: id,
+        confirmed: true,
+      });
+      toast.success(`${r.queued} destinatários adicionados à fila.`);
+      await refresh();
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function state(id: string, desired: string) {
     try {
       if (!supabase) return;
@@ -65,9 +106,9 @@ export function Campaigns({ org }: { org: string | null }) {
       <section className="panel">
         <div className="table-toolbar">
           <div className="tabs-inline">
-            <button className="active">
+            <span className="active tab-label">
               Todas as campanhas <span>{org ? rows.length : "—"}</span>
-            </button>
+            </span>
           </div>
           <div className="actions">
             <SearchBox
@@ -132,6 +173,22 @@ export function Campaigns({ org }: { org: string | null }) {
                     <td>{date(r.created_at)}</td>
                     <td>
                       <div className="actions">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setDetail(r)}
+                        >
+                          Detalhes
+                        </Button>
+                        {r.status === "draft" && (
+                          <Button
+                            size="sm"
+                            disabled={!manage || busy || !enabled}
+                            onClick={() => void prepare(r.id)}
+                          >
+                            Ativar envio
+                          </Button>
+                        )}
                         {["queued", "scheduled", "running"].includes(
                           String(r.status),
                         ) && (
@@ -154,7 +211,7 @@ export function Campaigns({ org }: { org: string | null }) {
                             <Play size={16} />
                           </Button>
                         )}
-                        {!["completed", "cancelled", "running"].includes(
+                        {!["completed", "cancelled"].includes(
                           String(r.status),
                         ) && (
                           <Button
@@ -198,10 +255,185 @@ export function Campaigns({ org }: { org: string | null }) {
       <div className="notice mt">
         <ShieldCheck size={18} />
         <span>
-          Nenhum disparo automático está habilitado nesta entrega. Campanhas são
-          salvas como rascunho para revisão.
+          {enabled
+            ? "Envios habilitados no backend. Cada campanha exige ativação explícita; a fila respeita consentimento, agendamento e pausas."
+            : "Envios bloqueados no backend. Configure Meta, webhook e agendador antes de autorizar OUTBOUND_ENABLED. Rascunhos e relatórios continuam disponíveis."}
         </span>
       </div>
+      <Dialog
+        open={!!detail}
+        onOpenChange={(o) => {
+          if (!o) setDetail(null);
+        }}
+        title={String(detail?.name ?? "Campanha")}
+      >
+        {detail && (
+          <CampaignDetail
+            org={org}
+            campaign={detail}
+            onSaved={async () => {
+              setDetail(null);
+              await refresh();
+            }}
+          />
+        )}
+      </Dialog>
+    </>
+  );
+}
+function CampaignDetail({
+  org,
+  campaign,
+  onSaved,
+}: {
+  org: string | null;
+  campaign: Row;
+  onSaved: () => Promise<void>;
+}) {
+  const { rows } = useRows("campaign_recipients", org);
+  const { rows: jobs } = useRows("message_queue", org);
+  const { rows: agents } = useRows("ai_agents", org);
+  const manage = useManager(org);
+  const [busy, setBusy] = useState(false);
+  const recipients = rows.filter((r) => r.campaign_id === campaign.id);
+  const queue = jobs.filter((j) => j.campaign_id === campaign.id);
+  return (
+    <>
+      <div className="import-counts">
+        {[
+          "pending",
+          "sent",
+          "delivered",
+          "read",
+          "responded",
+          "failed",
+          "opted_out",
+        ].map((s) => (
+          <Badge key={s}>
+            {statusLabel[s] ?? s}:{" "}
+            {recipients.filter((r) => r.status === s).length}
+          </Badge>
+        ))}
+      </div>
+      <p className="notice">
+        Envios incertos: {queue.filter((j) => j.status === "uncertain").length}.
+        Não são repetidos automaticamente.
+      </p>
+      <Button
+        variant="outline"
+        disabled={!recipients.length}
+        onClick={() =>
+          downloadCsv(
+            "destinatarios.csv",
+            recipients.map((r) => ({
+              contato: r.contact_id,
+              status: r.status,
+              id_externo: r.external_message_id,
+            })),
+          )
+        }
+      >
+        Exportar resultados
+      </Button>
+      {campaign.status === "draft" && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const v = new FormData(e.currentTarget);
+            setBusy(true);
+            try {
+              await callRpc("edit_campaign", {
+                org,
+                campaign: campaign.id,
+                campaign_name: v.get("name"),
+                scheduled: v.get("scheduled")
+                  ? new Date(String(v.get("scheduled"))).toISOString()
+                  : null,
+                agent: v.get("agent") || null,
+                rate: v.get("rate") ? Number(v.get("rate")) : null,
+              });
+              toast.success("Rascunho atualizado.");
+              await onSaved();
+            } catch (e) {
+              notifyError(e);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label="Nome da campanha">
+            <input
+              name="name"
+              defaultValue={String(campaign.name)}
+              required
+              minLength={3}
+              maxLength={120}
+            />
+          </Field>
+          <Field label="Agendamento">
+            <input
+              name="scheduled"
+              type="datetime-local"
+              defaultValue={
+                campaign.scheduled_at
+                  ? new Date(
+                      new Date(String(campaign.scheduled_at)).getTime() -
+                        new Date().getTimezoneOffset() * 60000,
+                    )
+                      .toISOString()
+                      .slice(0, 16)
+                  : ""
+              }
+            />
+          </Field>
+          <Field label="Agente para respostas">
+            <select name="agent" defaultValue={String(campaign.agent_id ?? "")}>
+              <option value="">Sem agente</option>
+              {agents
+                .filter((a) => a.status === "published")
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {String(a.name)}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Tarifa estimada por mensagem">
+            <input
+              name="rate"
+              type="number"
+              min={0}
+              step="0.0001"
+              defaultValue={String(campaign.rate_per_message ?? "")}
+            />
+          </Field>
+          <Button type="submit" disabled={busy || !manage}>
+            Salvar alterações
+          </Button>
+        </form>
+      )}
+      {["draft", "cancelled"].includes(String(campaign.status)) && (
+        <Button
+          variant="ghost"
+          disabled={busy || !manage}
+          onClick={async () => {
+            if (
+              !confirm(
+                "Excluir definitivamente esta campanha e seu histórico associado?",
+              )
+            )
+              return;
+            try {
+              await callRpc("delete_campaign", { org, campaign: campaign.id });
+              await onSaved();
+            } catch (e) {
+              notifyError(e);
+            }
+          }}
+        >
+          Excluir campanha
+        </Button>
+      )}
     </>
   );
 }
@@ -211,10 +443,35 @@ export function CampaignWizard({ org }: { org: string | null }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [connection, setConnection] = useState("");
   const [template, setTemplate] = useState("");
+  const [agent, setAgent] = useState("");
+  const { rows: agents } = useRows("ai_agents", org);
   const [scheduled, setScheduled] = useState("");
   const [variables, setVariables] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [tariff, setTariff] = useState<{
+    rate: number | null;
+    currency: string;
+  }>({ rate: null, currency: "BRL" });
+  useEffect(() => {
+    let active = true;
+    if (org && supabase)
+      void supabase
+        .from("organizations")
+        .select("settings")
+        .eq("id", org)
+        .single()
+        .then(({ data }) => {
+          if (active)
+            setTariff({
+              rate: data?.settings?.meta_rate ?? null,
+              currency: data?.settings?.currency ?? "BRL",
+            });
+        });
+    return () => {
+      active = false;
+    };
+  }, [org]);
   const navigate = useNavigate();
   const { rows: contacts } = useRows("contacts", org);
   const { rows: consents } = useRows("contact_consents", org);
@@ -230,12 +487,31 @@ export function CampaignWizard({ org }: { org: string | null }) {
   const components = (current?.components ?? []) as {
     type: string;
     text?: string;
+    format?: string;
+    buttons?: { type: string; url?: string }[];
   }[];
+  const needsMedia = components.some(
+    (c) => c.type === "HEADER" && c.format && c.format !== "TEXT",
+  );
   const body =
     components.find((c) => c.type === "BODY")?.text ??
     "Seu template aprovado aparecerá aqui.";
   const placeholders = [
-    ...new Set([...body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => m[1])),
+    ...new Set(
+      components.flatMap((c) =>
+        c.type === "BODY" || c.type === "HEADER"
+          ? [...String(c.text ?? "").matchAll(/\{\{(\d+)\}\}/g)].map((m) =>
+              c.type === "BODY" ? m[1] : `HEADER_${m[1]}`,
+            )
+          : c.type === "BUTTONS"
+            ? (c.buttons ?? []).flatMap((b, i) =>
+                b.type === "URL" && b.url?.includes("{{")
+                  ? [`BUTTON_${i}`]
+                  : [],
+              )
+            : [],
+      ),
+    ),
   ];
   const preview = body.replace(
     /\{\{(\d+)\}\}/g,
@@ -250,7 +526,9 @@ export function CampaignWizard({ org }: { org: string | null }) {
     step === 0
       ? name.trim().length >= 3 && selected.length > 0
       : step === 1
-        ? !!current && placeholders.every((k) => variables[k]?.trim())
+        ? !!current &&
+          !needsMedia &&
+          placeholders.every((k) => variables[k]?.trim())
         : true;
   async function save() {
     setBusy(true);
@@ -267,6 +545,7 @@ export function CampaignWizard({ org }: { org: string | null }) {
         connection,
         template,
         contacts: selected,
+        agent: agent || null,
         variables_data: variables,
         scheduled: scheduled ? new Date(scheduled).toISOString() : null,
       });
@@ -436,9 +715,28 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   />
                 </Field>
               ))}
-              <p className="notice">
-                Vínculo com agentes de IA será habilitado na Fase 3.
-              </p>
+              {needsMedia && (
+                <p className="notice error">
+                  Este template exige cabeçalho de mídia. Selecione um template
+                  de texto nesta versão; o envio será bloqueado para evitar uma
+                  requisição inválida.
+                </p>
+              )}
+              <Field label="Agente para atender respostas">
+                <select
+                  value={agent}
+                  onChange={(e) => setAgent(e.target.value)}
+                >
+                  <option value="">Atendimento humano</option>
+                  {agents
+                    .filter((a) => a.status === "published")
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {String(a.name)}
+                      </option>
+                    ))}
+                </select>
+              </Field>
             </>
           )}
           {step === 2 && (
@@ -466,16 +764,26 @@ export function CampaignWizard({ org }: { org: string | null }) {
                 </div>
                 <div>
                   <dt>Estimativa de custo</dt>
-                  <dd>Indisponível · tarifas não configuradas</dd>
+                  <dd>
+                    {tariff.rate === null
+                      ? "Indisponível · tarifa não configurada"
+                      : `${tariff.currency} ${(tariff.rate * permitted.length).toFixed(4)} · estimativa`}
+                  </dd>
                 </div>
                 <div>
                   <dt>Agente de IA</dt>
-                  <dd>Sem agente vinculado</dd>
+                  <dd>
+                    {String(
+                      agents.find((a) => a.id === agent)?.name ??
+                        "Sem agente vinculado",
+                    )}
+                  </dd>
                 </div>
               </dl>
               <p className="notice">
-                Envio de teste requer número autorizado e integração validada.
-                Não está habilitado nesta etapa.
+                Para um teste controlado, salve uma campanha com um único
+                contato autorizado e ative-a somente depois de homologar a
+                integração.
               </p>
             </>
           )}
@@ -483,8 +791,8 @@ export function CampaignWizard({ org }: { org: string | null }) {
             <>
               <h2>Planeje o próximo passo</h2>
               <p className="muted">
-                Salve um rascunho para revisão. O processamento e os webhooks
-                serão habilitados na Fase 2.
+                Salve o rascunho para revisão. Depois, ative os envios na lista
+                de campanhas quando a integração estiver pronta.
               </p>
               <Field label="Agendamento desejado (opcional)">
                 <input

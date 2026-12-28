@@ -44,3 +44,16 @@ Contrato oficial consultado: https://github.com/supabase/supabase/blob/master/ap
 A definição de supabase_migrations.schema_migrations foi conferida na fonte oficial https://github.com/supabase/cli/blob/develop/apps/cli/src/command-internal/migration-history.ts: version text primary key, statements text[] e name text. O gerador mantém esse histórico junto da instalação inicial.
 
 Na consulta real à Management API, o wrapper read_only retornou erro de prepared statement quando recebeu parameters. A verificação usa nomes constantes derivados das migrations, validados por uma expressão estrita, sem interpolar entrada do usuário, e foi confirmada remotamente.
+
+## Fontes adicionais da auditoria operacional
+
+- OpenAI Responses API: fonte oficial `https://github.com/openai/openai-node/blob/master/src/resources/responses/responses.ts` (consultados `input`, `instructions`, `store`, `max_output_tokens`, JSON output e usage).
+- WhatsApp template/text: documentação oficial do SDK em `https://github.com/WhatsApp/WhatsApp-Nodejs-SDK/tree/main/website/docs/api-reference/messages`; `template.md` confirma parâmetros por componente. Não foi presumida compatibilidade de cabeçalhos de mídia ou Authentication com o adaptador de campanha de texto.
+- Meta message templates: `facebook_business/adobjects/whatsappbusinessaccount.py` do SDK oficial confirma GET/POST/DELETE de `/message_templates` e parâmetros `name`/`hsm_id` na exclusão.
+- Agendamento Supabase: `https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/functions/schedule-functions.mdx`, consultado para Cron, pg_net e armazenamento do token no Vault.
+- PDF: documentação publicada de `unpdf@3.1.0`, extração de bytes com `mergePages`, testada em Deno com PDF real de fixture.
+- DOCX: extração limitada do XML interno com `fflate@0.8.4` e `fast-xml-parser@5.12.2`, sem entidades externas. Uma incompatibilidade do parser Mammoth em Deno foi reproduzida em teste e a dependência foi removida; não foi contornada desativando proteções do runtime.
+
+A versão real da Evolution do cliente ainda precisa ser fornecida/verificada. A versão Graph é configuração explícita do aplicativo Meta e não é inventada pelo código. Nenhuma consulta documental é tratada como homologação da conta do cliente.
+
+- Transporte do agendador: https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/database/extensions/http.mdx. Consultados os tipos HTTP request/response, timeout da sessão e `http_set_curlopt`/`http_reset_curlopt`. O transporte final evita gravar Authorization na fila pg_net gerenciada.

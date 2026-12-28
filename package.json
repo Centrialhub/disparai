@@ -15,14 +15,16 @@
     "test:db": "node scripts/test-db.mjs",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "test:e2e": "playwright test",
-    "check:edge": "deno check supabase/functions/gateway/index.ts supabase/functions/public-config/index.ts",
+    "check:edge": "deno check supabase/functions/gateway/index.ts supabase/functions/public-config/index.ts supabase/functions/operations/index.ts supabase/functions/worker/index.ts supabase/functions/whatsapp-webhook/index.ts",
     "format": "prettier --write src tests scripts *.ts *.js *.json *.html docs/*.md README.md",
-    "test:edge": "deno test --allow-env supabase/functions/gateway/index_test.ts supabase/functions/public-config/index_test.ts",
+    "test:edge": "deno test --allow-env --allow-read=tests/fixtures supabase/functions/gateway/index_test.ts supabase/functions/public-config/index_test.ts supabase/functions/operations/runtime_test.ts supabase/functions/operations/documents_test.ts",
     "db:bundle": "node scripts/bundle-db.mjs",
     "supabase:setup": "node --use-env-proxy scripts/provision-supabase.mjs",
     "test:provision": "node --test tests/provision.test.mjs tests/backend.test.mjs tests/production.test.mjs",
     "supabase:backend": "node --use-env-proxy scripts/configure-supabase-backend.mjs",
-    "supabase:production": "node --use-env-proxy scripts/configure-production.mjs"
+    "supabase:production": "node --use-env-proxy scripts/configure-production.mjs",
+    "supabase:operations": "node --use-env-proxy scripts/deploy-operations.mjs",
+    "audit:controls": "node scripts/audit-controls.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^6.0.1",
@@ -31,6 +33,8 @@
     "@supabase/supabase-js": "^2.121.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fast-xml-parser": "^5.12.2",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.96.0",
     "papaparse": "^5.7.2",
     "react": "^19.3.1",
@@ -39,6 +43,7 @@
     "read-excel-file": "^9.3.32",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

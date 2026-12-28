@@ -8,7 +8,7 @@ export default defineConfig({
     { name: "sem-configuracao", testMatch: "**/app.spec.ts" },
     {
       name: "autenticado",
-      testMatch: "**/authenticated.spec.ts",
+      testMatch: ["**/authenticated.spec.ts", "**/modules.spec.ts"],
       use: { baseURL: "http://127.0.0.1:4174" },
     },
     {

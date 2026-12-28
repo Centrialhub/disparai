@@ -1,3 +1,6 @@
+import { useLocation } from "react-router-dom";
+import { IntegrationSettings } from "../components/IntegrationSettings";
+import { operations, useAdministrator } from "../lib/operations";
 import { useState } from "react";
 import {
   Radio,
@@ -26,6 +29,9 @@ export function Connections({ org }: { org: string | null }) {
   const { rows, loading, error, refresh } = useRows("connections", org);
   const [open, setOpen] = useState(false);
   const [meta, setMeta] = useState<Row | null>(null);
+  const [direct, setDirect] = useState(false);
+  const manage = useAdministrator(org);
+  const integrations = useLocation().pathname === "/integracoes";
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
   async function sync() {
@@ -46,23 +52,27 @@ export function Connections({ org }: { org: string | null }) {
     <>
       <PageHead
         eyebrow="WHATSAPP BUSINESS"
-        title="Meus números"
+        title={integrations ? "Integrações" : "Meus números"}
         description="Conexões oficiais, protegidas e prontas para boas conversas."
         action={
           <div className="actions">
             <Button
               variant="outline"
-              disabled={busy}
+              disabled={busy || !manage}
               onClick={() => void sync()}
             >
               <RefreshCw size={16} /> Sincronizar
             </Button>
-            <Button onClick={() => setOpen(true)}>
+            <Button disabled={!manage} onClick={() => setDirect(true)}>
+              Conectar Meta Cloud
+            </Button>
+            <Button disabled={!manage} onClick={() => setOpen(true)}>
               <Plus size={17} /> Configurar Evolution
             </Button>
           </div>
         }
       />
+      {integrations && <IntegrationSettings org={org} />}
       <div className="notice">
         <ShieldCheck size={20} />
         <span>
@@ -82,7 +92,9 @@ export function Connections({ org }: { org: string | null }) {
                   <Radio size={25} />
                 </span>
                 <Badge tone={r.status === "open" ? "green" : "neutral"}>
-                  {statusLabel[String(r.status)] ?? String(r.status)}
+                  {r.provider === "meta" && r.status === "open"
+                    ? "Credenciais verificadas"
+                    : (statusLabel[String(r.status)] ?? String(r.status))}
                 </Badge>
               </div>
               <h2>{String(r.name)}</h2>
@@ -102,10 +114,20 @@ export function Connections({ org }: { org: string | null }) {
                 </div>
                 <div>
                   <dt>Evolution</dt>
-                  <dd>{String(r.version ?? "Não verificada")}</dd>
+                  <dd>
+                    {r.provider === "meta"
+                      ? "Meta Cloud direta"
+                      : String(r.version ?? "Não verificada")}
+                  </dd>
                 </div>
               </dl>
-              <Button variant="outline" onClick={() => setMeta(r)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setMeta(r);
+                  setDirect(r.provider === "meta");
+                }}
+              >
                 <KeyRound size={15} /> Configurar acesso Meta
               </Button>
             </section>
@@ -125,7 +147,12 @@ export function Connections({ org }: { org: string | null }) {
           />
         </section>
       )}
-      <Button variant="ghost" className="mt" onClick={() => setCreate(true)}>
+      <Button
+        disabled={!manage}
+        variant="ghost"
+        className="mt"
+        onClick={() => setCreate(true)}
+      >
         Cadastrar nova instância oficial <Plus size={15} />
       </Button>
       <Dialog
@@ -191,9 +218,12 @@ export function Connections({ org }: { org: string | null }) {
         </form>
       </Dialog>
       <Dialog
-        open={!!meta}
+        open={!!meta || direct}
         onOpenChange={(o) => {
-          if (!o) setMeta(null);
+          if (!o) {
+            setMeta(null);
+            setDirect(false);
+          }
         }}
         title="Acesso à Meta"
         description="Use um token com os escopos necessários para gerenciar os templates da conta empresarial."
@@ -204,15 +234,20 @@ export function Connections({ org }: { org: string | null }) {
             const v = formValues(e);
             setBusy(true);
             try {
-              await gateway("meta.configure", {
-                organization_id: org,
-                connection_id: meta?.id,
-                access_token: v.access_token,
-                phone_number_id: v.phone_number_id,
-                waba_id: v.waba_id,
-              });
+              await (direct ? operations : gateway)(
+                direct ? "meta.connect" : "meta.configure",
+                {
+                  organization_id: org,
+                  connection_id: meta?.id,
+                  name: v.name,
+                  access_token: v.access_token,
+                  phone_number_id: v.phone_number_id,
+                  waba_id: v.waba_id,
+                },
+              );
               toast.success("Acesso Meta validado e salvo.");
               setMeta(null);
+              setDirect(false);
               await refresh();
             } catch (e) {
               notifyError(e);
@@ -221,6 +256,17 @@ export function Connections({ org }: { org: string | null }) {
             }
           }}
         >
+          {direct && (
+            <Field label="Nome do número">
+              <input
+                name="name"
+                required
+                minLength={2}
+                maxLength={120}
+                defaultValue={String(meta?.name ?? "")}
+              />
+            </Field>
+          )}
           <Field label="Access Token da Meta">
             <input
               name="access_token"

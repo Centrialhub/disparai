@@ -1,0 +1,314 @@
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
+import { z } from "npm:zod@4.6.7";
+import {
+  authenticated,
+  graphVersion,
+  cors,
+  database,
+  env,
+  rpc,
+  saveCredentials,
+  SafeError,
+} from "../_shared/runtime.ts";
+import { generate } from "../_shared/ai.ts";
+import { extractDocx } from "../_shared/documents.ts";
+import { templatePayload } from "../_shared/messaging.ts";
+const uuid = z.uuid();
+export async function handler(request: Request) {
+  const c = cors(request);
+  const respond = (data: unknown, status = 200) =>
+    Response.json(data, { status, headers: c.headers });
+  if (!c.allowed) return respond({ error: "Origem não autorizada." }, 403);
+  if (request.method === "OPTIONS")
+    return new Response(null, { status: 204, headers: c.headers });
+  if (request.method !== "POST")
+    return respond({ error: "Método inválido." }, 405);
+  try {
+    const raw = await request.text();
+    if (raw.length > 40000)
+      throw new SafeError("Requisição muito grande.", 413);
+    const input = JSON.parse(raw);
+    const org = uuid.parse(input.organization_id);
+    const db = database();
+    const member = await authenticated(request, db, org);
+    const action = input.action;
+    if (action === "readiness") {
+      const { data } = await db
+        .from("connections")
+        .select("id,status,phone_number_id")
+        .eq("organization_id", org);
+      const metaApp = await rpc(db, "load_integration_secret", {
+        org,
+        secret_kind: "meta_app",
+      });
+      return respond({
+        outbound_enabled: env("OUTBOUND_ENABLED") === "true",
+        graph_version_configured: !!env("META_GRAPH_VERSION") || !!metaApp,
+        webhook_configured:
+          !!metaApp || (!!env("META_APP_SECRET") && !!env("META_VERIFY_TOKEN")),
+        openai_configured: !!(await rpc(db, "load_integration_secret", {
+          org,
+          secret_kind: "openai",
+        })),
+        connections: data ?? [],
+        webhook_url: `${env("SUPABASE_URL")}/functions/v1/whatsapp-webhook?organization_id=${org}`,
+      });
+    }
+    if (!["admin", "supervisor"].includes(member.role))
+      throw new SafeError(
+        "Apenas administradores e supervisores podem executar esta operação.",
+        403,
+      );
+    if (action === "meta.app.configure") {
+      if (member.role !== "admin")
+        throw new SafeError(
+          "Apenas administradores podem configurar credenciais.",
+          403,
+        );
+      const config = z
+        .object({
+          app_secret: z.string().min(10).max(4096),
+          verify_token: z.string().min(16).max(512),
+          graph_version: z.string().regex(/^v\d+\.0$/),
+        })
+        .parse(input);
+      await saveCredentials(db, org, "meta_app", config);
+      return respond({ saved: true });
+    }
+    if (action === "meta.connect") {
+      if (member.role !== "admin")
+        throw new SafeError(
+          "Apenas administradores podem configurar números.",
+          403,
+        );
+      const config = z
+        .object({
+          name: z.string().min(2).max(120),
+          access_token: z.string().min(10).max(4096),
+          phone_number_id: z.string().regex(/^\d{1,30}$/),
+          waba_id: z.string().regex(/^\d{1,30}$/),
+        })
+        .parse(input);
+      const version = await graphVersion(db, org);
+      const response = await fetch(
+        `https://graph.facebook.com/${version}/${config.waba_id}/phone_numbers?fields=id,display_phone_number,verified_name,quality_rating&limit=100`,
+        {
+          headers: { Authorization: `Bearer ${config.access_token}` },
+          redirect: "error",
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (!response.ok)
+        throw new SafeError(
+          `Meta recusou a verificação (HTTP ${response.status}). Confira token e permissões.`,
+        );
+      const phones = await response.json();
+      const phone = phones.data?.find(
+        (p: { id: string }) => p.id === config.phone_number_id,
+      );
+      if (!phone)
+        throw new SafeError(
+          "Número não encontrado nesta WABA. Nenhum registro foi criado.",
+        );
+      const { data: existing } = await db
+        .from("connections")
+        .select("id,provider")
+        .eq("organization_id", org)
+        .eq("phone_number_id", config.phone_number_id)
+        .maybeSingle();
+      if (existing?.provider === "evolution")
+        throw new SafeError(
+          "Este número pertence a uma conexão Evolution existente. Configure a Meta pelo fluxo dessa conexão.",
+        );
+      const { data: connection, error } = await db
+        .from("connections")
+        .upsert(
+          {
+            id: existing?.id ?? crypto.randomUUID(),
+            organization_id: org,
+            provider: "meta",
+            instance_name: "meta_" + config.phone_number_id,
+            name: config.name,
+            phone_number_id: config.phone_number_id,
+            waba_id: config.waba_id,
+            phone: phone.display_phone_number,
+            business_name: phone.verified_name,
+            quality: phone.quality_rating,
+            status: "open",
+          },
+          { onConflict: "organization_id,instance_name" },
+        )
+        .select("id")
+        .single();
+      if (error || !connection)
+        throw new SafeError(
+          "Não foi possível salvar o número; ele pode estar vinculado a outra empresa.",
+        );
+      await saveCredentials(db, org, "meta:" + connection.id, config);
+      return respond({ saved: true });
+    }
+    if (action === "openai.configure") {
+      if (member.role !== "admin")
+        throw new SafeError(
+          "Apenas administradores podem configurar credenciais.",
+          403,
+        );
+      const api_key = z.string().min(10).max(4096).parse(input.api_key);
+      await saveCredentials(db, org, "openai", { api_key });
+      await db.from("audit_logs").insert({
+        organization_id: org,
+        actor_id: member.user.id,
+        action: "openai.configure",
+        entity_type: "integration",
+      });
+      return respond({ saved: true });
+    }
+    if (action === "campaign.prepare") {
+      if (env("OUTBOUND_ENABLED") !== "true")
+        throw new SafeError(
+          "Envios estão bloqueados no backend. Configure Meta, webhook e agendador e autorize OUTBOUND_ENABLED antes de ativar campanhas.",
+          503,
+        );
+      if (input.confirmed !== true)
+        throw new SafeError("Confirme explicitamente o início dos envios.");
+      const id = uuid.parse(input.campaign_id);
+      const { data: campaign } = await db
+        .from("campaigns")
+        .select("*,templates(*)")
+        .eq("organization_id", org)
+        .eq("id", id)
+        .single();
+      if (!campaign?.templates)
+        throw new SafeError("Campanha ou template indisponível.");
+      templatePayload(campaign.templates, campaign.variables, "5511999999999"); // Validate components without any provider call.
+      const meta = await rpc(db, "load_integration_secret", {
+        org,
+        secret_kind: "meta:" + campaign.connection_id,
+      });
+      if (
+        !meta ||
+        !(await graphVersion(db, org)) ||
+        (!(await rpc(db, "load_integration_secret", {
+          org,
+          secret_kind: "meta_app",
+        })) &&
+          !env("META_APP_SECRET"))
+      )
+        throw new SafeError(
+          "Configure credenciais Meta, versão Graph e webhook antes de enviar.",
+          503,
+        );
+      const userDb = createClient(
+        env("SUPABASE_URL")!,
+        env("SUPABASE_ANON_KEY")!,
+        {
+          global: {
+            headers: { Authorization: request.headers.get("authorization")! },
+          },
+          auth: { persistSession: false, autoRefreshToken: false },
+        },
+      );
+      const { data, error } = await userDb.rpc("prepare_campaign", {
+        org,
+        campaign: id,
+      });
+      if (error) throw new SafeError(error.message, 409);
+      return respond({ queued: data });
+    }
+    if (action === "agent.test") {
+      const id = uuid.parse(input.agent_id);
+      const history = z
+        .array(
+          z.object({
+            role: z.enum(["user", "assistant"]),
+            content: z.string().min(1).max(6000),
+          }),
+        )
+        .min(1)
+        .max(20)
+        .parse(input.history);
+      const { data: agent } = await db
+        .from("ai_agents")
+        .select("*")
+        .eq("organization_id", org)
+        .eq("id", id)
+        .single();
+      if (!agent) throw new SafeError("Agente não encontrado.");
+      return respond(await generate(db, agent, history));
+    }
+    if (action === "document.process") {
+      const id = uuid.parse(input.document_id);
+      const { data: doc } = await db
+        .from("knowledge_documents")
+        .select("*")
+        .eq("organization_id", org)
+        .eq("id", id)
+        .single();
+      if (!doc?.storage_path?.startsWith(org + "/"))
+        throw new SafeError("Documento privado não encontrado.");
+      const { data: file, error } = await db.storage
+        .from("documents")
+        .download(doc.storage_path);
+      if (error || !file)
+        throw new SafeError("Não foi possível ler o documento.");
+      if (file.size > 5 * 1024 * 1024)
+        throw new SafeError("O processamento aceita arquivos de até 5 MB.");
+      await db
+        .from("knowledge_documents")
+        .update({ status: "processing" })
+        .eq("id", id)
+        .eq("organization_id", org);
+      try {
+        let text = "";
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (doc.storage_path.toLowerCase().endsWith(".txt"))
+          text = new TextDecoder().decode(bytes);
+        else if (doc.storage_path.toLowerCase().endsWith(".pdf")) {
+          const { extractText } = await import("npm:unpdf@3.1.0");
+          text = (await extractText(bytes, { mergePages: true })).text;
+        } else if (doc.storage_path.toLowerCase().endsWith(".docx")) {
+          text = extractDocx(bytes);
+        } else
+          throw new SafeError(
+            "Formato não suportado. Utilize PDF, TXT ou DOCX.",
+          );
+        if (!text.trim() || text.length > 200000)
+          throw new SafeError(
+            "Documento sem texto extraível ou maior que 200.000 caracteres. PDFs digitalizados exigem OCR externo.",
+          );
+        const { error: saveError } = await db
+          .from("knowledge_documents")
+          .update({ content: text, status: "ready" })
+          .eq("organization_id", org)
+          .eq("id", id);
+        if (saveError) throw saveError;
+        return respond({ processed: true, characters: text.length });
+      } catch (error) {
+        await db
+          .from("knowledge_documents")
+          .update({ status: "failed" })
+          .eq("id", id)
+          .eq("organization_id", org);
+        throw error instanceof SafeError
+          ? error
+          : new SafeError(
+              "Falha ao extrair o arquivo. Verifique se está íntegro e contém texto.",
+            );
+      }
+    }
+    throw new SafeError("Operação não suportada.");
+  } catch (error) {
+    return respond(
+      {
+        error:
+          error instanceof SafeError
+            ? error.message
+            : error instanceof z.ZodError
+              ? "Confira os campos informados."
+              : "Operação não confirmada. Atualize e consulte a configuração.",
+      },
+      error instanceof SafeError ? error.status : 400,
+    );
+  }
+}
+if (import.meta.main) Deno.serve(handler);

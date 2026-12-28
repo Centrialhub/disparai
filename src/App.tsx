@@ -67,24 +67,39 @@ const Templates = lazy(() =>
 const SettingsPage = lazy(() =>
   import("./pages/Settings").then((m) => ({ default: m.Settings })),
 );
-const Upcoming = lazy(() =>
-  import("./pages/Upcoming").then((m) => ({ default: m.Upcoming })),
+const Inbox = lazy(() =>
+  import("./pages/Inbox").then((m) => ({ default: m.Inbox })),
 );
-const nav = [
+const Agents = lazy(() =>
+  import("./pages/Agents").then((m) => ({ default: m.Agents })),
+);
+const Knowledge = lazy(() =>
+  import("./pages/Knowledge").then((m) => ({ default: m.Knowledge })),
+);
+const Reports = lazy(() =>
+  import("./pages/Reports").then((m) => ({ default: m.Reports })),
+);
+const Automations = lazy(() =>
+  import("./pages/Automations").then((m) => ({ default: m.Automations })),
+);
+const nav: {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+}[] = [
   { to: "/", label: "Visão geral", icon: LayoutDashboard },
-  { to: "/conversas", label: "Conversas", icon: MessagesSquare, phase: 2 },
+  { to: "/conversas", label: "Conversas", icon: MessagesSquare },
   { to: "/campanhas", label: "Campanhas", icon: Send },
-  { to: "/agentes", label: "Agentes de IA", icon: Bot, phase: 3 },
+  { to: "/agentes", label: "Agentes de IA", icon: Bot },
   {
     to: "/conhecimento",
     label: "Base de conhecimento",
     icon: BookOpen,
-    phase: 3,
   },
   { to: "/contatos", label: "Contatos", icon: Users },
   { to: "/templates", label: "Templates", icon: FileCheck2 },
   { to: "/numeros", label: "Meus números", icon: Radio },
-  { to: "/relatorios", label: "Relatórios", icon: BarChart3, phase: 2 },
+  { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
 ];
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -105,11 +120,21 @@ export default function App() {
   }, [dark]);
   useEffect(() => {
     if (!supabase) return;
-    void supabase.auth.getSession().then(({ data }) => {
-      authUser.current = data.session?.user.id ?? null;
-      setSession(data.session);
-      setLoading(false);
-    });
+    void supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        authUser.current = data.session?.user.id ?? null;
+        setSession(data.session);
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoading(false);
+        notifyError(
+          new Error(
+            "Não foi possível verificar sua sessão. Tente entrar novamente.",
+          ),
+        );
+      });
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, s) => {
@@ -123,29 +148,40 @@ export default function App() {
     });
     return () => subscription.unsubscribe();
   }, []);
-  const loadOrgs = useCallback(async () => {
-    if (!supabase || !session) {
-      setOrgs([]);
-      setOrg(null);
-      return;
-    }
-    const { data, error } = await supabase
-      .from("organizations")
-      .select("id,name")
-      .order("created_at");
-    if (error) {
-      notifyError(
-        new Error(
-          "Não foi possível carregar suas empresas. Verifique se as migrations foram aplicadas.",
-        ),
-      );
-      return;
-    }
-    setOrgs(data ?? []);
-    setOrg((current) =>
-      data?.some((o) => o.id === current) ? current : (data?.[0]?.id ?? null),
-    );
-  }, [session]);
+  const loadOrgs = useCallback(
+    async (preferred?: string) => {
+      if (!supabase || !session) {
+        setOrgs([]);
+        setOrg(null);
+        return;
+      }
+      const { data, error } = await supabase
+        .from("organizations")
+        .select("id,name")
+        .order("created_at");
+      if (error) {
+        notifyError(
+          new Error(
+            "Não foi possível carregar suas empresas. Verifique se as migrations foram aplicadas.",
+          ),
+        );
+        return;
+      }
+      setOrgs(data ?? []);
+      setOrg((current) => {
+        const saved =
+          preferred ??
+          current ??
+          localStorage.getItem("disparai-org:" + session.user.id);
+        const next = data?.some((o) => o.id === saved)
+          ? saved
+          : (data?.[0]?.id ?? null);
+        if (next) localStorage.setItem("disparai-org:" + session.user.id, next);
+        return next;
+      });
+    },
+    [session],
+  );
   useEffect(() => {
     void loadOrgs();
   }, [loadOrgs]);
@@ -198,7 +234,14 @@ export default function App() {
             <select
               aria-label="Selecionar empresa"
               value={org ?? ""}
-              onChange={(e) => setOrg(e.target.value)}
+              onChange={(e) => {
+                setOrg(e.target.value);
+                if (session)
+                  localStorage.setItem(
+                    "disparai-org:" + session.user.id,
+                    e.target.value,
+                  );
+              }}
             >
               {orgs.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -221,7 +264,6 @@ export default function App() {
             >
               <n.icon size={19} />
               <span>{n.label}</span>
-              {n.phase && <span className="nav-soon">Em breve</span>}
             </NavLink>
           ))}
         </nav>
@@ -235,7 +277,6 @@ export default function App() {
           <NavLink to="/automacoes">
             <Workflow size={19} />
             <span>Automações</span>
-            <span className="nav-soon">Em breve</span>
           </NavLink>
           <NavLink to="/configuracoes">
             <Settings size={19} />
@@ -343,7 +384,13 @@ export default function App() {
                 {session?.user.email?.slice(0, 2).toUpperCase() ?? "D"}
               </span>
               <span>
-                <b>{session?.user.email?.split("@")[0] ?? "Seu workspace"}</b>
+                <b>
+                  {String(
+                    session?.user.user_metadata?.display_name ??
+                      session?.user.email?.split("@")[0] ??
+                      "Seu workspace",
+                  )}
+                </b>
                 <small>
                   {configured ? "Minha conta" : "Configuração inicial"}
                 </small>
@@ -355,7 +402,15 @@ export default function App() {
                 variant="ghost"
                 size="icon"
                 aria-label="Sair"
-                onClick={() => void supabase?.auth.signOut()}
+                onClick={async () => {
+                  const result = await supabase?.auth.signOut();
+                  if (result?.error)
+                    notifyError(
+                      new Error(
+                        "Não foi possível sair da conta. Tente novamente.",
+                      ),
+                    );
+                }}
               >
                 <LogOut size={17} />
               </Button>
@@ -399,15 +454,11 @@ export default function App() {
                 path="/configuracoes"
                 element={<SettingsPage org={org} onCreated={loadOrgs} />}
               />
-              {[
-                "/conversas",
-                "/agentes",
-                "/conhecimento",
-                "/relatorios",
-                "/automacoes",
-              ].map((p) => (
-                <Route key={p} path={p} element={<Upcoming />} />
-              ))}
+              <Route path="/conversas" element={<Inbox org={org} />} />
+              <Route path="/agentes" element={<Agents org={org} />} />
+              <Route path="/conhecimento" element={<Knowledge org={org} />} />
+              <Route path="/relatorios" element={<Reports org={org} />} />
+              <Route path="/automacoes" element={<Automations org={org} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

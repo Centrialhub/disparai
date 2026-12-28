@@ -34,39 +34,25 @@ const schemas = {
     waba_id: z.string().regex(/^\d{1,30}$/),
   }),
   "templates.sync": base.extend({ connection_id: uuid }),
+  "templates.delete": base.extend({
+    connection_id: uuid,
+    template_id: uuid,
+    confirmed: z.literal(true),
+  }),
   "templates.create": base.extend({
     connection_id: uuid,
     template: z.object({
       name: z.string().regex(/^[a-z0-9_]{1,512}$/),
-      category: z.enum(["MARKETING", "UTILITY"]),
+      category: z.enum(["MARKETING", "UTILITY", "AUTHENTICATION"]),
       language: z.enum(["pt_BR", "en_US", "es"]),
       components: z
         .array(
-          z.union([
-            z.object({
-              type: z.literal("HEADER"),
-              format: z.literal("TEXT"),
-              text: z.string().min(1).max(60),
-            }),
-            z.object({
-              type: z.literal("BODY"),
-              text: z
-                .string()
-                .min(1)
-                .max(1024)
-                .refine(
-                  (s) => !s.includes("{{"),
-                  "Novos templates com variáveis exigem exemplos e não estão habilitados nesta etapa.",
-                ),
-            }),
-            z.object({
-              type: z.literal("FOOTER"),
-              text: z.string().min(1).max(60),
-            }),
-          ]),
+          z
+            .object({ type: z.enum(["HEADER", "BODY", "FOOTER", "BUTTONS"]) })
+            .catchall(z.unknown()),
         )
         .min(1)
-        .max(3)
+        .max(4)
         .refine(
           (cs) =>
             cs.filter((c) => c.type === "BODY").length === 1 &&
@@ -172,7 +158,9 @@ export async function handler(req: Request): Promise<Response> {
       .eq("organization_id", org)
       .eq("user_id", user.id)
       .maybeSingle();
-    if (memberError || !member || member.role !== "admin")
+    let admin=member?.role==='admin';
+    if(!member&&!memberError&&env('SUPABASE_ANON_KEY')){const client=createClient(env('SUPABASE_URL')!,env('SUPABASE_ANON_KEY')!,{global:{headers:{Authorization:token}},auth:{persistSession:false,autoRefreshToken:false}});const result=await client.rpc('my_role',{org});admin=result.data==='admin';}
+    if (memberError || !admin)
       throw new PublicError(
         "Apenas administradores da empresa podem gerenciar integrações.",
         403,
@@ -235,7 +223,10 @@ export async function handler(req: Request): Promise<Response> {
     }
     async function graph(config: Meta, path: string, body?: unknown) {
       return requestJson(
-        graphBase(env("META_GRAPH_VERSION")) + path,
+        graphBase(
+          env("META_GRAPH_VERSION") ??
+            (await load<{ graph_version: string }>("meta_app")).graph_version,
+        ) + path,
         { Authorization: `Bearer ${config.access_token}` },
         body,
       );
@@ -443,6 +434,57 @@ export async function handler(req: Request): Promise<Response> {
     };
     await connection(data.connection_id);
     const meta = await load<Meta>("meta:" + data.connection_id);
+    if (action === "templates.delete") {
+      const parameters = schemas["templates.delete"].parse(input);
+      const { data: target } = await db
+        .from("templates")
+        .select("id,name,remote_id")
+        .eq("organization_id", org)
+        .eq("connection_id", data.connection_id)
+        .eq("id", parameters.template_id)
+        .single();
+      if (!target?.remote_id)
+        throw new PublicError("Template remoto não encontrado.");
+      const { count } = await db
+        .from("campaigns")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", org)
+        .eq("template_id", target.id)
+        .in("status", ["queued", "scheduled", "running", "paused"]);
+      if (count)
+        throw new PublicError(
+          "Cancele campanhas ativas deste template antes de excluir.",
+        );
+      const response = await fetch(
+        graphBase(
+          env("META_GRAPH_VERSION") ??
+            (await load<{ graph_version: string }>("meta_app")).graph_version,
+        ) +
+          `/${meta.waba_id}/message_templates?hsm_id=${encodeURIComponent(target.remote_id)}&name=${encodeURIComponent(target.name)}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${meta.access_token}` },
+          redirect: "error",
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (!response.ok)
+        throw new PublicError(
+          `A Meta recusou a exclusão (HTTP ${response.status}).`,
+          502,
+        );
+      const result = await response.json();
+      if (result.success !== true)
+        throw new PublicError("Exclusão não confirmada pela Meta.", 502);
+      const { error } = await db
+        .from("templates")
+        .update({ status: "DELETED" })
+        .eq("id", target.id)
+        .eq("organization_id", org);
+      if (error) throw new Error("Persistence failed");
+      await audit(action, target.id);
+      return respond({ deleted: true });
+    }
     if (action === "templates.sync") {
       let cursor: string | undefined;
       let count = 0;

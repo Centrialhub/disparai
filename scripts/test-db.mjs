@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Isolated disposable PostgreSQL only; never reads DATABASE_URL or Supabase credentials.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -404,6 +405,16 @@ try {
   const other = await b.query("select * from contacts where id=$1", [ids.c2]);
   ok("exclusão preserva dados da outra empresa", () =>
     assert.equal(other.rowCount, 1),
+  );
+  await admin.query(
+    readFileSync(
+      new URL("../supabase/tests/operations.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  ok(
+    "operações: fila, agendamento, idempotência, IA pausada, conhecimento e relatórios",
+    () => {},
   );
   console.log(
     `\n${count} verificações de PostgreSQL passaram; duas sessões independentes usadas nos testes de concorrência.`,

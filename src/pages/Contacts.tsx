@@ -1,3 +1,4 @@
+import { callRpc } from "../lib/operations";
 import { ContactCollections } from "../components/ContactCollections";
 import { useState } from "react";
 import {
@@ -28,7 +29,7 @@ import {
 } from "../components/common";
 import { mutate, notifyError, useRows, type Row } from "../lib/data";
 import { inspectImport, normalizePhone } from "../lib/contacts";
-import { downloadCsv, date } from "../lib/utils";
+import { downloadCsv, downloadJson, date } from "../lib/utils";
 import { supabase } from "../lib/supabase";
 export function Contacts({ org }: { org: string | null }) {
   const { rows, loading, error, refresh } = useRows("contacts", org);
@@ -204,7 +205,7 @@ export function Contacts({ org }: { org: string | null }) {
               </tbody>
             </table>
             <div className="table-footer">
-              {filtered.length} contatos carregados · até 1.000 por consulta
+              {filtered.length} contatos carregados · até 5.000 por carregamento
             </div>
           </div>
         ) : (
@@ -304,6 +305,13 @@ export function Contacts({ org }: { org: string | null }) {
       >
         {selected && (
           <>
+            {Object.entries(
+              (selected.custom_fields ?? {}) as Record<string, unknown>,
+            ).map(([k, v]) => (
+              <p key={k}>
+                <b>{k}:</b> {String(v)}
+              </p>
+            ))}
             <div className="actions mb">
               <Button
                 variant="outline"
@@ -316,17 +324,17 @@ export function Contacts({ org }: { org: string | null }) {
               </Button>
               <Button
                 variant="ghost"
-                onClick={() =>
-                  downloadCsv("contato.csv", [
-                    {
-                      nome: selected.name,
-                      telefone: selected.phone,
-                      email: selected.email,
-                      campos: JSON.stringify(selected.custom_fields),
-                      origem: selected.source,
-                    },
-                  ])
-                }
+                onClick={async () => {
+                  try {
+                    const data = await callRpc("export_contact", {
+                      org,
+                      contact: selected.id,
+                    });
+                    downloadJson("dados-do-contato.json", data);
+                  } catch (e) {
+                    notifyError(e);
+                  }
+                }}
               >
                 <Download size={14} /> Exportar dados
               </Button>
@@ -474,10 +482,16 @@ function ImportContacts({
   const [columns, setColumns] = useState<string[]>([]);
   const [nameKey, setNameKey] = useState("");
   const [phoneKey, setPhoneKey] = useState("");
+  const [emailKey, setEmailKey] = useState("");
+  const [customColumns, setCustomColumns] = useState(false);
   const [busy, setBusy] = useState(false);
   const checked = inspectImport(rows, nameKey, phoneKey, existing);
   async function load(file: File) {
+    setRows([]);
+    setColumns([]);
     try {
+      if (!/\.(csv|xlsx)$/i.test(file.name))
+        throw new Error("Use um arquivo CSV ou XLSX.");
       if (file.size > 5 * 1024 * 1024)
         throw new Error("Limite de 5 MB por arquivo.");
       let data: Record<string, string>[] = [];
@@ -506,6 +520,9 @@ function ImportContacts({
         throw new Error("Importe até 5.000 linhas por arquivo.");
       if (!data.length) throw new Error("Arquivo sem contatos.");
       const cols = Object.keys(data[0]);
+      if (cols.some((c) => !c.trim()) || new Set(cols).size !== cols.length)
+        throw new Error("As colunas precisam ter nomes únicos e preenchidos.");
+      setEmailKey(cols.find((c) => /e.?mail/i.test(c)) ?? "");
       setRows(data);
       setColumns(cols);
       setNameKey(cols.find((c) => /nome|name/i.test(c)) ?? cols[0]);
@@ -571,6 +588,27 @@ function ImportContacts({
               </select>
             </Field>
           </div>
+          <Field label="Coluna de e-mail (opcional)">
+            <select
+              value={emailKey}
+              onChange={(e) => setEmailKey(e.target.value)}
+            >
+              <option value="">Não importar</option>
+              {columns
+                .filter((c) => c !== nameKey && c !== phoneKey)
+                .map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+            </select>
+          </Field>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={customColumns}
+              onChange={(e) => setCustomColumns(e.target.checked)}
+            />
+            Importar demais colunas como campos personalizados
+          </label>
           <div className="import-counts">
             <Badge tone="green">
               {checked.filter((r) => r.valid).length} válidos
@@ -591,12 +629,28 @@ function ImportContacts({
                   throw new Error(
                     "Configure o novo Supabase antes de importar.",
                   );
+                if (nameKey === phoneKey)
+                  throw new Error(
+                    "Nome e telefone devem usar colunas diferentes.",
+                  );
                 const valid = checked
+                  .map((r, index) => ({ ...r, index }))
                   .filter((r) => r.valid)
                   .map((r) => ({
                     name: r.name,
                     phone: r.phone,
                     source: "importação",
+                    email: emailKey
+                      ? rows[r.index][emailKey]?.trim() || null
+                      : null,
+                    custom_fields: customColumns
+                      ? Object.fromEntries(
+                          Object.entries(rows[r.index]).filter(
+                            ([key]) =>
+                              ![nameKey, phoneKey, emailKey].includes(key),
+                          ),
+                        )
+                      : {},
                     organization_id: org,
                   }));
                 const { error } = await supabase

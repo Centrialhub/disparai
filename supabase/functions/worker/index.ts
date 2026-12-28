@@ -1,0 +1,138 @@
+import {
+  database,
+  env,
+  graphSend,
+  rpc,
+  SafeError,
+} from "../_shared/runtime.ts";
+import { templatePayload, textPayload } from "../_shared/messaging.ts";
+import { generate } from "../_shared/ai.ts";
+export async function handler(request: Request) {
+  if (request.method !== "POST") return new Response(null, { status: 405 });
+  const secret = env("WORKER_SECRET");
+  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`)
+    return Response.json({ error: "Não autorizado" }, { status: 401 });
+  const body = await request.json().catch(() => ({}));
+  if (body?.mode === "health")
+    return Response.json({
+      healthy: true,
+      outbound_enabled: env("OUTBOUND_ENABLED") === "true",
+    });
+  // Fail closed during installation/audit. Never sends just because a function was deployed.
+  if (env("OUTBOUND_ENABLED") !== "true")
+    return Response.json({
+      blocked: true,
+      reason: "OUTBOUND_ENABLED não autorizado",
+    });
+  const db = database();
+  const leaseToken = crypto.randomUUID();
+  if (!(await rpc(db, "worker_acquire_token", { token: leaseToken })))
+    return Response.json({ busy: true });
+  let processed = 0;
+  try {
+    for (const kind of ["reply", "campaign"])
+      for (let i = 0; i < 2; i++) {
+        const job = await rpc(db, "claim_delivery_owned", {
+          kind,
+          token: leaseToken,
+        });
+        if (!job || job.skipped || job.blocked) break;
+        let outcome = "uncertain",
+          external: string | null = null,
+          reason: string | null = null;
+        try {
+          const payload =
+            kind === "campaign"
+              ? templatePayload(job.template, job.variables, job.to)
+              : textPayload(job.to, job.content.text);
+          external = await graphSend(
+            db,
+            job.organization_id,
+            job.connection_id,
+            job.phone_number_id,
+            payload,
+          );
+          outcome = "sent";
+        } catch (error) {
+          outcome =
+            error instanceof SafeError ||
+            (error instanceof Error && error.message.startsWith("Preencha"))
+              ? "failed"
+              : "uncertain";
+          reason =
+            error instanceof SafeError
+              ? error.message
+              : "Resultado não confirmado. Não foi repetido automaticamente.";
+        }
+        await rpc(db, "finish_delivery", {
+          kind,
+          job: job.id,
+          token: job.token,
+          outcome,
+          external,
+          reason,
+        });
+        processed++;
+      }
+    const conversation = await rpc(db, "claim_ai_owned", { token: leaseToken });
+    if (conversation) {
+      const { data: agent } = await db
+        .from("ai_agents")
+        .select("*")
+        .eq("organization_id", conversation.organization_id)
+        .eq("id", conversation.agent_id)
+        .single();
+      const { data: messages } = await db
+        .from("messages")
+        .select("direction,content,type")
+        .eq("organization_id", conversation.organization_id)
+        .eq("conversation_id", conversation.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      try {
+        const history = (messages ?? []).reverse().map((m) => ({
+          role: m.direction === "inbound" ? "user" : "assistant",
+          content: String(
+            m.content?.text?.body ??
+              m.content?.text ??
+              `[Mensagem ${m.type}; conteúdo não transcrito]`,
+          ),
+        }));
+        const result = await generate(db, agent!, history, conversation.id);
+        await rpc(db, "complete_ai", {
+          org: conversation.organization_id,
+          conversation: conversation.id,
+          expected_version: conversation.control_version,
+          response: result.reply,
+          handoff: result.handoff,
+        });
+      } catch {
+        await rpc(db, "complete_ai", {
+          org: conversation.organization_id,
+          conversation: conversation.id,
+          expected_version: conversation.control_version,
+          response: null,
+          handoff: true,
+        });
+        await db.from("audit_logs").insert({
+          organization_id: conversation.organization_id,
+          action: "ai.handoff_error",
+          entity_type: "conversation",
+          entity_id: conversation.id,
+        });
+      }
+    }
+    return Response.json({ processed });
+  } catch {
+    return Response.json(
+      {
+        error:
+          "Processamento interrompido. Envios sem confirmação não serão repetidos.",
+      },
+      { status: 500 },
+    );
+  } finally {
+    await rpc(db, "worker_release_token", { token: leaseToken });
+  }
+}
+if (import.meta.main) Deno.serve(handler);

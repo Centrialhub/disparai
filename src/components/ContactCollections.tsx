@@ -61,16 +61,16 @@ export function ContactCollections({ org }: { org: string | null }) {
                         if (!supabase || !org)
                           throw new Error("Configure o Supabase primeiro.");
                         const list = c.table === "contact_lists";
-                        const { data, error } = await supabase
+                        const { data, error, count } = await supabase
                           .from(list ? "contact_list_members" : "contact_tags")
-                          .select("contact_id")
+                          .select("contact_id", { count: "exact" })
                           .eq("organization_id", org)
                           .eq(list ? "list_id" : "tag_id", r.id)
                           .limit(5001);
                         if (error) throw error;
-                        if ((data?.length ?? 0) > 5000)
+                        if ((count ?? 0) > 1000)
                           throw new Error(
-                            "Este agrupamento exige a paginação avançada antes de ser editado.",
+                            "Este agrupamento possui mais de 1.000 membros. A edição foi bloqueada para preservar os membros não carregados.",
                           );
                         setChecked(
                           (data ?? []).map((x) => String(x.contact_id)),

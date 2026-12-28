@@ -1,3 +1,4 @@
+import { CompanySettings } from "../components/CompanySettings";
 import { useState } from "react";
 import {
   CheckCircle2,
@@ -24,7 +25,7 @@ export function Settings({
   onCreated,
 }: {
   org: string | null;
-  onCreated: () => Promise<void>;
+  onCreated: (id?: string) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -129,12 +130,15 @@ export function Settings({
                     throw new Error(
                       "Configure o Supabase e faça login primeiro.",
                     );
-                  const { error } = await supabase.rpc("create_organization", {
-                    org_name: v.name,
-                  });
+                  const { data, error } = await supabase.rpc(
+                    "create_organization",
+                    {
+                      org_name: v.name,
+                    },
+                  );
                   if (error) throw error;
                   toast.success("Empresa criada.");
-                  await onCreated();
+                  await onCreated(data);
                 } catch (e) {
                   notifyError(e);
                 } finally {
@@ -158,6 +162,7 @@ export function Settings({
           </div>
         </Panel>
       </div>
+      {org && <CompanySettings org={org} />}
       <div className="trust-strip mt">
         <Database size={22} />
         <div>

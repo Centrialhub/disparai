@@ -30,15 +30,13 @@ test("importação CSV mapeia colunas, identifica inválidos e duplicados", asyn
 }) => {
   await page.goto("/contatos");
   await page.getByRole("button", { name: "Importar contatos" }).click();
-  await page
-    .getByLabel("Selecionar planilha")
-    .setInputFiles({
-      name: "contatos.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        "nome,telefone\nAna,11999999999\nRepetida,+55 11 99999-9999\nInválida,abc",
-      ),
-    });
+  await page.getByLabel("Selecionar planilha").setInputFiles({
+    name: "contatos.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "nome,telefone\nAna,11999999999\nRepetida,+55 11 99999-9999\nInválida,abc",
+    ),
+  });
   await expect(page.getByText("1 válidos", { exact: true })).toBeVisible();
   await expect(page.getByText("1 duplicados", { exact: true })).toBeVisible();
   await expect(page.getByText("1 inválidos", { exact: true })).toBeVisible();
@@ -88,5 +86,30 @@ test("dashboard desktop renderiza com fontes locais e sem erros de navegação",
   }
   await expect(
     page.getByText("Esta área ainda não está habilitada.", { exact: false }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Relatórios", exact: true }),
   ).toBeVisible();
+});
+
+test("importação XLSX lê células e oferece mapeamento de e-mail e campos personalizados", async ({
+  page,
+}) => {
+  await page.goto("/contatos");
+  await page
+    .getByRole("button", { name: "Importar contatos", exact: true })
+    .click();
+  await page
+    .getByLabel("Selecionar planilha")
+    .setInputFiles("tests/fixtures/contatos.xlsx");
+  await expect(page.getByText("1 válidos", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", {
+      name: "Coluna de e-mail (opcional)",
+      exact: true,
+    }),
+  ).toHaveValue("email");
+  await page
+    .getByLabel("Importar demais colunas como campos personalizados")
+    .check();
 });

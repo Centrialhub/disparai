@@ -306,7 +306,11 @@ export function Dashboard({ org }: { org: string | null }) {
                       <small>{String(n.phone ?? "Número não informado")}</small>
                     </div>
                     <Badge tone={n.status === "open" ? "green" : "neutral"}>
-                      {n.status === "open" ? "Conectado" : "Verificar"}
+                      {n.status === "open"
+                        ? n.provider === "meta"
+                          ? "Credenciais verificadas"
+                          : "Conectado"
+                        : "Verificar"}
                     </Badge>
                   </div>
                 ))}

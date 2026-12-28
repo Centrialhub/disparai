@@ -1,45 +1,20 @@
-# Disparai: estado da instalação
+# Instalação atual do DisparAI
 
-O Supabase do Disparai foi configurado automaticamente na referência `benxvkkscvnouuosdtyx`, projeto **DISPARAI**, independente da CentrialHub.
+Projeto Supabase independente: `benxvkkscvnouuosdtyx` / DISPARAI. Frontend: https://disparai-iota.vercel.app/.
 
-## Banco
-
-- 30 tabelas públicas do aplicativo, todas com RLS habilitada.
-- 45 políticas nas tabelas públicas e 3 políticas de arquivos privados.
-- Buckets `documents` e `media` privados, com limites definidos nas migrations.
-- Funções de criação de empresa, consentimento, campanhas e controle de conversa instaladas.
-- Clientes não podem alterar membros, aprovar templates nem acessar o schema privado.
-- Histórico das migrations `202612280001` e `202612280002` registrado no formato oficial da CLI Supabase.
-- Testes transacionais remotos validaram isolamento de duas empresas, bloqueio de escrita cruzada, proteção de credenciais, idempotência de webhook e transferência humana com versão de controle. Todas as fixtures foram revertidas.
-
-Para conferir sem modificar registros:
+A aplicação utiliza 31 tabelas públicas protegidas por RLS, documentos e mídias privados, credenciais criptografadas no backend e migrations incrementais. A instalação inicial não deve ser repetida sobre este projeto.
 
 ```bash
 npm run supabase:setup -- --verify
+npm run supabase:operations -- --plan
 ```
 
-Não execute `--apply` novamente: a proteção recusa instalar sobre uma estrutura existente. Futuras alterações de schema devem usar migrations incrementais.
+A credencial privada `DISPARAI_SUPABASE_ADMIN_TOKEN` é usada somente pelos scripts administrativos. Ela nunca é incluída no bundle. A publicação operacional usa `npm run supabase:operations -- --apply`, restrita ao projeto DISPARAI, e mantém envios desativados durante implantação/auditoria.
 
-## Backend e autenticação
+Funções publicadas: `public-config`, `gateway`, `operations`, `worker` e `whatsapp-webhook`. As funções autenticadas verificam sessão e empresa dentro do handler; o worker usa segredo exclusivo e o webhook verifica a assinatura da Meta. O agendador Cron executa a cada minuto com token no Vault. Não copiar esse token para Vite, GitHub ou Vercel.
 
-A Edge Function `gateway` está publicada e **ACTIVE**, versão 1. O JWT é validado explicitamente por `auth.getUser` dentro da função. Foram testadas duas requisições reais: sem sessão e com sessão inválida; ambas retornaram HTTP 401 com a resposta do handler.
+O Auth aponta para o domínio Vercel, exige senha de 10 caracteres e mantém confirmação de e-mail. Retornos locais e de produção estão autorizados. O gateway aceita a origem exata da Vercel. O frontend prioriza variáveis Vite e usa a configuração pública da instalação quando elas não estiverem no build; falha de configuração bloqueia a entrada com opção de nova tentativa.
 
-A chave de criptografia foi gerada e armazenada exclusivamente nos segredos da Edge Function. Não está no repositório, no frontend ou nos relatórios. O processo preserva uma chave existente e não faz rotação silenciosa.
+O domínio Vercel é publicado pelo vínculo GitHub/main. Os testes locais autenticados usam respostas simuladas; o smoke test do domínio publicado é separado. Um cadastro real e a confirmação por e-mail dependem da ação do usuário.
 
-O Auth exige no mínimo 10 caracteres e mantém confirmação de e-mail ativa. O `site_url` é `https://disparai-iota.vercel.app`; a raiz e `/recuperar-senha` estão autorizadas como retorno. Os retornos locais foram preservados. O gateway aceita a origem exata da Vercel e as origens locais, sem curingas para operações autenticadas.
-
-A publicação existente na Vercel não continha as variáveis públicas do Supabase. O cliente agora prioriza `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` quando fornecidas; em builds de produção sem essas variáveis, carrega a configuração da função pública `public-config` do projeto DISPARAI **antes** de renderizar o aplicativo. Em caso de falha, apresenta uma tela de reconexão em vez de abrir telas sem persistência.
-
-Essa função retorna exclusivamente a URL pública e a chave `sb_publishable_`, armazenada como `PUBLIC_BROWSER_KEY` no backend. Recusa servir chaves privadas, não retorna outros segredos e não concede acesso a dados. Auth e RLS continuam obrigatórios. Nenhum valor de chave foi incluído no Git. Para usar outro projeto, forneça as duas variáveis Vite durante o build; o fallback é específico desta instalação.
-
-O ajuste administrativo reproduzível está em `npm run supabase:production -- --plan` (sem alterações) e `--apply` (projeto e domínio fixos, com validação prévia da chave pública). Ele preserva a chave de criptografia, a confirmação de e-mail e as demais configurações do Auth. Ao mudar de domínio, revise a constante de origem e as listas de redirecionamento/CORS antes de aplicar.
-
-A tela de login foi renderizada em Chromium com a configuração real do projeto. Nenhum usuário real foi criado e nenhum e-mail de teste foi enviado. A validação completa de cadastro, confirmação e login depende do primeiro usuário e da URL final.
-
-## Pendências externas
-
-- URL HTTPS, versão instalada e credenciais da Evolution, para configurar apenas instâncias oficiais autorizadas.
-- Credenciais Meta e conta/número oficiais para homologar templates e qualidade do número.
-- Cadastro do primeiro usuário do Disparai e criação da empresa pelo fluxo autenticado.
-
-Nenhum disparo foi realizado, nenhuma instância existente da Evolution foi alterada e a CentrialHub não foi acessada. Fila com dispatcher/webhooks, Inbox e IA continuam sujeitos ao roadmap; a instalação do banco não habilita esses módulos automaticamente.
+**Envios permanecem bloqueados por OUTBOUND_ENABLED=false.** Configure o aplicativo/número Meta em Integrações e Meus números antes da homologação. OpenAI precisa chave, modelo e orçamento. A Evolution precisa versão e origem verificadas. Veja [AUDITORIA.md](AUDITORIA.md) e [INTEGRATIONS.md](INTEGRATIONS.md).

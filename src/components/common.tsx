@@ -1,5 +1,11 @@
 import { Inbox, Search, ArrowUpRight, Loader2 } from "lucide-react";
-import type { ReactNode, FormEvent } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  type FormEvent,
+} from "react";
 import { Button } from "./ui/button";
 export function PageHead({
   eyebrow = "SEU RELACIONAMENTO, EM UM SÓ LUGAR",
@@ -86,7 +92,11 @@ export function Field({
   return (
     <label className="field">
       <span>{label}</span>
-      {children}
+      {isValidElement(children)
+        ? cloneElement(children as ReactElement<{ "aria-label"?: string }>, {
+            "aria-label": label,
+          })
+        : children}
       {hint && <small>{hint}</small>}
     </label>
   );

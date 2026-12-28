@@ -1,0 +1,1163 @@
+[
+  {
+    "file": "src/App.tsx",
+    "line": 212,
+    "tag": "Link",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/\""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 259,
+    "tag": "NavLink",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "{n.to}"
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 273,
+    "tag": "NavLink",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/integracoes\""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 277,
+    "tag": "NavLink",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/automacoes\""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 281,
+    "tag": "NavLink",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/configuracoes\""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 296,
+    "tag": "Link",
+    "label": "Conhecer conexões",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/numeros\""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 300,
+    "tag": "button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 324,
+    "tag": "Button",
+    "label": "\"Abrir menu\"",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 362,
+    "tag": "Link",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "{n.to}"
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 373,
+    "tag": "Button",
+    "label": "{dark ? \"Ativar tema claro\" : \"Ativar tema escuro\"}",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 382,
+    "tag": "Link",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/configuracoes\""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 401,
+    "tag": "Button",
+    "label": "\"Sair\"",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 427,
+    "tag": "Link",
+    "label": "Configurar ambiente",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/configuracoes\""
+  },
+  {
+    "file": "src/App.tsx",
+    "line": 435,
+    "tag": "Link",
+    "label": "Criar empresa",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/configuracoes\""
+  },
+  {
+    "file": "src/components/CompanySettings.tsx",
+    "line": 46,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/CompanySettings.tsx",
+    "line": 98,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/CompanySettings.tsx",
+    "line": 161,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/CompanySettings.tsx",
+    "line": 191,
+    "tag": "Button",
+    "label": "Sair da conta",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/ContactCollections.tsx",
+    "line": 45,
+    "tag": "Button",
+    "label": "Criar",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/ContactCollections.tsx",
+    "line": 57,
+    "tag": "button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/ContactCollections.tsx",
+    "line": 127,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/ContactCollections.tsx",
+    "line": 186,
+    "tag": "Button",
+    "label": "Salvar contatos",
+    "action": "onClick",
+    "disabled": "{busy}",
+    "target": ""
+  },
+  {
+    "file": "src/components/IntegrationSettings.tsx",
+    "line": 94,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/IntegrationSettings.tsx",
+    "line": 149,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/common.tsx",
+    "line": 112,
+    "tag": "Button",
+    "label": "",
+    "action": "submit",
+    "disabled": "{busy}",
+    "target": ""
+  },
+  {
+    "file": "src/main.tsx",
+    "line": 36,
+    "tag": "button",
+    "label": "Tentar novamente",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 136,
+    "tag": "Button",
+    "label": "Novo agente",
+    "action": "onClick",
+    "disabled": "{!org || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 179,
+    "tag": "Button",
+    "label": "{\"Editar \" + r.name}",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 187,
+    "tag": "Button",
+    "label": "{\"Duplicar \" + r.name}",
+    "action": "onClick",
+    "disabled": "{busy || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 195,
+    "tag": "Button",
+    "label": "{\"Pausar \" + r.name}",
+    "action": "onClick",
+    "disabled": "{busy || !manage || r.status !== \"published\"}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 203,
+    "tag": "Button",
+    "label": "{\"Excluir \" + r.name}",
+    "action": "onClick",
+    "disabled": "{busy || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 241,
+    "tag": "button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 451,
+    "tag": "Button",
+    "label": "Testar agente",
+    "action": "onClick",
+    "disabled": "{busy || !editing || !test.trim()}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 488,
+    "tag": "Button",
+    "label": "Publicar versão salva",
+    "action": "onClick",
+    "disabled": "{busy || !editing}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 498,
+    "tag": "Button",
+    "label": "Voltar",
+    "action": "onClick",
+    "disabled": "{step === 0}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 505,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{busy || name.trim().length < 2}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Agents.tsx",
+    "line": 512,
+    "tag": "Button",
+    "label": "Continuar",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Auth.tsx",
+    "line": 54,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Auth.tsx",
+    "line": 127,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Auth.tsx",
+    "line": 136,
+    "tag": "Button",
+    "label": "Esqueci minha senha",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Auth.tsx",
+    "line": 153,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Automations.tsx",
+    "line": 86,
+    "tag": "Button",
+    "label": "Nova regra",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Automations.tsx",
+    "line": 134,
+    "tag": "Button",
+    "label": "{\"Editar \" + r.name}",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Automations.tsx",
+    "line": 142,
+    "tag": "Button",
+    "label": "{\"Excluir \" + r.name}",
+    "action": "onClick",
+    "disabled": "{!manage || busy}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Automations.tsx",
+    "line": 178,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 99,
+    "tag": "Button",
+    "label": "",
+    "action": "elemento filho",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 100,
+    "tag": "Link",
+    "label": "Nova campanha",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/campanhas/nova\""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 119,
+    "tag": "Button",
+    "label": "\"Exportar campanhas carregadas\"",
+    "action": "onClick",
+    "disabled": "{!filtered.length}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 176,
+    "tag": "Button",
+    "label": "Detalhes",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 184,
+    "tag": "Button",
+    "label": "Ativar envio",
+    "action": "onClick",
+    "disabled": "{!manage || busy || !enabled}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 195,
+    "tag": "Button",
+    "label": "\"Pausar\"",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 205,
+    "tag": "Button",
+    "label": "\"Retomar fila\"",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 217,
+    "tag": "Button",
+    "label": "\"Cancelar campanha\"",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 246,
+    "tag": "Button",
+    "label": "",
+    "action": "elemento filho",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 247,
+    "tag": "Link",
+    "label": "Criar primeira campanha",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/campanhas/nova\""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 322,
+    "tag": "Button",
+    "label": "Exportar resultados",
+    "action": "onClick",
+    "disabled": "{!recipients.length}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 339,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 410,
+    "tag": "Button",
+    "label": "Salvar alterações",
+    "action": "submit",
+    "disabled": "{busy || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 416,
+    "tag": "Button",
+    "label": "Excluir campanha",
+    "action": "onClick",
+    "disabled": "{busy || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 564,
+    "tag": "Link",
+    "label": "Voltar para campanhas",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/campanhas\""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 622,
+    "tag": "Link",
+    "label": "Cadastrar ou importar",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/contatos\""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 811,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{busy || !org}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 824,
+    "tag": "Button",
+    "label": "Ver campanhas",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 832,
+    "tag": "Button",
+    "label": "Voltar",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 839,
+    "tag": "Button",
+    "label": "Continuar",
+    "action": "onClick",
+    "disabled": "{!nextAllowed}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 59,
+    "tag": "Button",
+    "label": "Sincronizar",
+    "action": "onClick",
+    "disabled": "{busy || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 66,
+    "tag": "Button",
+    "label": "Conectar Meta Cloud",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 69,
+    "tag": "Button",
+    "label": "Configurar Evolution",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 124,
+    "tag": "Button",
+    "label": "Configurar acesso Meta",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 143,
+    "tag": "Button",
+    "label": "Configurar conexão oficial",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 150,
+    "tag": "Button",
+    "label": "Cadastrar nova instância oficial",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 164,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 231,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 293,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 67,
+    "tag": "Button",
+    "label": "Importar contatos",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 70,
+    "tag": "Button",
+    "label": "Novo contato",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 104,
+    "tag": "button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 119,
+    "tag": "Button",
+    "label": "\"Exportar contatos carregados\"",
+    "action": "onClick",
+    "disabled": "{!filtered.length}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 191,
+    "tag": "Button",
+    "label": "{\"Opções de \" + r.name}",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 225,
+    "tag": "Button",
+    "label": "Adicionar contato",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 245,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 316,
+    "tag": "Button",
+    "label": "Editar cadastro",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 325,
+    "tag": "Button",
+    "label": "Exportar dados",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 341,
+    "tag": "Button",
+    "label": "\"Excluir dados pessoais\"",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 380,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 430,
+    "tag": "Button",
+    "label": "Registrar descadastro",
+    "action": "onClick",
+    "disabled": "{busy || opted(selected.id)}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 557,
+    "tag": "Button",
+    "label": "Baixar planilha modelo",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Contacts.tsx",
+    "line": 623,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{busy || !checked.some((r) => r.valid)}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 91,
+    "tag": "Button",
+    "label": "",
+    "action": "elemento filho",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 92,
+    "tag": "Link",
+    "label": "Nova campanha",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/campanhas/nova\""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 167,
+    "tag": "Button",
+    "label": "",
+    "action": "elemento filho",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 168,
+    "tag": "Link",
+    "label": "Criar minha campanha",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/campanhas/nova\""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 200,
+    "tag": "Link",
+    "label": "Ver todas",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/campanhas\""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 238,
+    "tag": "Link",
+    "label": "Criar primeira campanha",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/campanhas/nova\""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 278,
+    "tag": "Link",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "{s.to}"
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 294,
+    "tag": "Link",
+    "label": "",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/numeros\""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 325,
+    "tag": "Button",
+    "label": "",
+    "action": "elemento filho",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 326,
+    "tag": "Link",
+    "label": "Conectar número",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/numeros\""
+  },
+  {
+    "file": "src/pages/Dashboard.tsx",
+    "line": 348,
+    "tag": "Link",
+    "label": "Ver configuração",
+    "action": "navegação",
+    "disabled": "",
+    "target": "\"/configuracoes\""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 186,
+    "tag": "Button",
+    "label": "Atualizar",
+    "action": "onClick",
+    "disabled": "{!org}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 248,
+    "tag": "button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 303,
+    "tag": "Button",
+    "label": "Assumir / pausar IA",
+    "action": "onClick",
+    "disabled": "{busy}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 311,
+    "tag": "Button",
+    "label": "Devolver à IA",
+    "action": "onClick",
+    "disabled": "{busy || !current.agent_id}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 320,
+    "tag": "Button",
+    "label": "Encerrar",
+    "action": "onClick",
+    "disabled": "{busy || current.control === \"closed\"}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 360,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 401,
+    "tag": "Button",
+    "label": "Enviar resposta",
+    "action": "submit",
+    "disabled": "{\n                    busy ||\n                    !enabled ||\n                    !withinWindow ||\n                    current.control !== \"human\" ||\n                    !text.trim()\n                  }",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 436,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 496,
+    "tag": "Button",
+    "label": "Salvar / transferir",
+    "action": "submit",
+    "disabled": "{busy}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 509,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Inbox.tsx",
+    "line": 533,
+    "tag": "Button",
+    "label": "Salvar observação",
+    "action": "submit",
+    "disabled": "{!note.trim()}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 76,
+    "tag": "Button",
+    "label": "Adicionar conteúdo",
+    "action": "onClick",
+    "disabled": "{!org || !manage || !bases.length}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 86,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 118,
+    "tag": "Button",
+    "label": "{\"Renomear categoria \" + b.name}",
+    "action": "onClick",
+    "disabled": "{!manage || busy}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 139,
+    "tag": "Button",
+    "label": "{\"Excluir categoria \" + b.name}",
+    "action": "onClick",
+    "disabled": "{!manage || busy}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 237,
+    "tag": "Button",
+    "label": "{\"Editar \" + r.name}",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 247,
+    "tag": "Button",
+    "label": "{\"Processar \" + r.name}",
+    "action": "onClick",
+    "disabled": "{busy || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 255,
+    "tag": "Button",
+    "label": "{\"Baixar \" + r.name}",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 282,
+    "tag": "Button",
+    "label": "{\"Excluir \" + r.name}",
+    "action": "onClick",
+    "disabled": "{busy || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Knowledge.tsx",
+    "line": 323,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Reports.tsx",
+    "line": 81,
+    "tag": "Button",
+    "label": "Atualizar",
+    "action": "onClick",
+    "disabled": "{!org || state.loading}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Reports.tsx",
+    "line": 89,
+    "tag": "Button",
+    "label": "Exportar CSV",
+    "action": "onClick",
+    "disabled": "{!data}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Settings.tsx",
+    "line": 99,
+    "tag": "a",
+    "label": "Abrir Supabase",
+    "action": "navegação",
+    "disabled": "",
+    "target": "{\n                configured\n                  ? \"https://supabase.com/dashboard/project/benxvkkscvnouuosdtyx\"\n                  : \"https://supabase.com/dashboard/new/_\"\n              }"
+  },
+  {
+    "file": "src/pages/Settings.tsx",
+    "line": 124,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Templates.tsx",
+    "line": 67,
+    "tag": "Button",
+    "label": "Sincronizar Meta",
+    "action": "onClick",
+    "disabled": "{busy || !manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Templates.tsx",
+    "line": 74,
+    "tag": "Button",
+    "label": "Novo template",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Templates.tsx",
+    "line": 159,
+    "tag": "Button",
+    "label": "\"Ver template\"",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Templates.tsx",
+    "line": 179,
+    "tag": "Button",
+    "label": "Preparar template",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Templates.tsx",
+    "line": 192,
+    "tag": "form",
+    "label": "",
+    "action": "onSubmit",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Templates.tsx",
+    "line": 318,
+    "tag": "Button",
+    "label": "Excluir na Meta",
+    "action": "onClick",
+    "disabled": "{busy || !manage || detail.status === \"DELETED\"}",
+    "target": ""
+  }
+]

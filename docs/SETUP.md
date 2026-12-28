@@ -21,7 +21,7 @@ Confira a referência exibida pela CLI antes de aplicar. As migrations pressupõ
 6. No frontend, defina `VITE_SUPABASE_URL` e a chave pública anon/publishable compatível com o SDK. A chave pública é usada com RLS; a service role não pertence ao navegador.
 7. Cadastre o primeiro usuário, confirme seu e-mail e crie a empresa em Configurações. A função `create_organization` atribui admin somente na nova empresa.
 
-O papel superadministrador é atribuído exclusivamente por um operador confiável em `private.platform_admins`. Não há rota pública para essa elevação. A gestão/invitação de membros por interface está prevista na Fase 4; até lá, o operador deve provisionar os vínculos via SQL administrativo revisado. Nunca permita edição direta de organization_members pelo cliente.
+O papel superadministrador é atribuído exclusivamente por um operador confiável em `private.platform_admins`. Não há rota pública para essa elevação. Administradores adicionam usuários já cadastrados e alteram seus perfis em Configurações. O envio de convite por e-mail não foi implementado. Nunca permita edição direta de organization_members pelo cliente.
 
 ## 2. Edge Function
 
@@ -50,7 +50,7 @@ A verificação JWT legada da plataforma fica desativada no config **porque o ha
 3. Testar/salvar faz apenas leitura da raiz para identificar a versão. Sincronizar faz leitura das instâncias e grava apenas metadados no novo Supabase.
 4. Para cada número sincronizado, configure o Access Token da Meta, Phone Number ID e WABA ID. A função verifica a relação entre conta e número antes de guardar o token cifrado. A consulta inicial de números é limitada a 100; contas maiores exigem expansão do adaptador antes de usar números fora dessa página.
 5. Sincronize os templates existentes. O novo snapshot só é aplicado após concluir a paginação; templates ausentes perdem a aprovação local.
-6. Criar instância ou enviar template para análise são operações externas explícitas. A interface pede confirmação; não as execute durante homologação sem autorização. Não há endpoint de envio de mensagens nesta entrega.
+6. Criar instância ou enviar template para análise são operações externas explícitas. A interface pede confirmação; não as execute durante homologação sem autorização. O worker envia mensagens somente após a configuração completa e autorização explícita de OUTBOUND_ENABLED; veja INTEGRATIONS.md.
 
 Não configure nem substitua webhooks de instâncias já utilizadas pela CentrialHub.
 
@@ -67,4 +67,4 @@ Atualize as URLs de Auth e ALLOWED_ORIGINS com a origem final. Links de preview 
 - Validar a versão e as respostas reais da Evolution em acesso somente de leitura.
 - Validar token Meta com escopos mínimos e sincronizar templates de uma WABA autorizada.
 - Confirmar importação e consentimento, salvar campanha de teste como rascunho e conferir auditoria.
-- Habilitar disparos apenas depois da implementação e homologação do dispatcher/webhooks da Fase 2 e autorização explícita do proprietário.
+- Habilitar disparos apenas depois de homologar os provedores, webhook e dispatcher com autorização explícita do proprietário.
