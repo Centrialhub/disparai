@@ -15,13 +15,14 @@
     "test:db": "node scripts/test-db.mjs",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "test:e2e": "playwright test",
-    "check:edge": "deno check supabase/functions/gateway/index.ts",
+    "check:edge": "deno check supabase/functions/gateway/index.ts supabase/functions/public-config/index.ts",
     "format": "prettier --write src tests scripts *.ts *.js *.json *.html docs/*.md README.md",
-    "test:edge": "deno test --allow-env supabase/functions/gateway/index_test.ts",
+    "test:edge": "deno test --allow-env supabase/functions/gateway/index_test.ts supabase/functions/public-config/index_test.ts",
     "db:bundle": "node scripts/bundle-db.mjs",
     "supabase:setup": "node --use-env-proxy scripts/provision-supabase.mjs",
-    "test:provision": "node --test tests/provision.test.mjs tests/backend.test.mjs",
-    "supabase:backend": "node --use-env-proxy scripts/configure-supabase-backend.mjs"
+    "test:provision": "node --test tests/provision.test.mjs tests/backend.test.mjs tests/production.test.mjs",
+    "supabase:backend": "node --use-env-proxy scripts/configure-supabase-backend.mjs",
+    "supabase:production": "node --use-env-proxy scripts/configure-production.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^6.0.1",

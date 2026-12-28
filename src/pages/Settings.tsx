@@ -59,25 +59,35 @@ export function Settings({
                 {configured ? "Configurado" : "Pendente"}
               </Badge>
             </div>
-            <ol className="instruction-list">
-              <li>Crie um novo projeto Supabase exclusivo para o Disparai.</li>
-              <li>
-                Aplique as migrations da pasta <code>supabase/migrations</code>.
-              </li>
-              <li>
-                Configure <code>VITE_SUPABASE_URL</code> e{" "}
-                <code>VITE_SUPABASE_ANON_KEY</code> no ambiente local e na
-                Vercel.
-              </li>
-              <li>
-                Publique a Edge Function <code>gateway</code> e configure os
-                segredos no backend.
-              </li>
-              <li>
-                Configure as URLs de autenticação e confirme o e-mail do seu
-                primeiro usuário.
-              </li>
-            </ol>
+            {configured ? (
+              <p className="muted">
+                Seu espaço já está conectado. Crie uma empresa ao lado para
+                começar ou selecione uma empresa no menu lateral.
+              </p>
+            ) : (
+              <ol className="instruction-list">
+                <li>
+                  Crie um novo projeto Supabase exclusivo para o Disparai.
+                </li>
+                <li>
+                  Aplique as migrations da pasta{" "}
+                  <code>supabase/migrations</code>.
+                </li>
+                <li>
+                  Configure <code>VITE_SUPABASE_URL</code> e{" "}
+                  <code>VITE_SUPABASE_ANON_KEY</code> no ambiente local e na
+                  Vercel.
+                </li>
+                <li>
+                  Publique a Edge Function <code>gateway</code> e configure os
+                  segredos no backend.
+                </li>
+                <li>
+                  Configure as URLs de autenticação e confirme o e-mail do seu
+                  primeiro usuário.
+                </li>
+              </ol>
+            )}
             <div className="notice">
               <ShieldCheck size={18} />
               <span>
@@ -87,7 +97,11 @@ export function Settings({
             </div>
             <a
               className="text-link"
-              href="https://supabase.com/dashboard/new/_"
+              href={
+                configured
+                  ? "https://supabase.com/dashboard/project/benxvkkscvnouuosdtyx"
+                  : "https://supabase.com/dashboard/new/_"
+              }
               target="_blank"
               rel="noreferrer"
             >

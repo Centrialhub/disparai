@@ -26,7 +26,13 @@ A Edge Function `gateway` está publicada e **ACTIVE**, versão 1. O JWT é vali
 
 A chave de criptografia foi gerada e armazenada exclusivamente nos segredos da Edge Function. Não está no repositório, no frontend ou nos relatórios. O processo preserva uma chave existente e não faz rotação silenciosa.
 
-O Auth exige no mínimo 10 caracteres, mantém confirmação de e-mail ativa e aceita os retornos locais de recuperação de senha. O `site_url` continua local até existir o domínio final da aplicação. As origens do gateway incluem o desenvolvimento local; o domínio Vercel deve ser adicionado quando definido.
+O Auth exige no mínimo 10 caracteres e mantém confirmação de e-mail ativa. O `site_url` é `https://disparai-iota.vercel.app`; a raiz e `/recuperar-senha` estão autorizadas como retorno. Os retornos locais foram preservados. O gateway aceita a origem exata da Vercel e as origens locais, sem curingas para operações autenticadas.
+
+A publicação existente na Vercel não continha as variáveis públicas do Supabase. O cliente agora prioriza `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` quando fornecidas; em builds de produção sem essas variáveis, carrega a configuração da função pública `public-config` do projeto DISPARAI **antes** de renderizar o aplicativo. Em caso de falha, apresenta uma tela de reconexão em vez de abrir telas sem persistência.
+
+Essa função retorna exclusivamente a URL pública e a chave `sb_publishable_`, armazenada como `PUBLIC_BROWSER_KEY` no backend. Recusa servir chaves privadas, não retorna outros segredos e não concede acesso a dados. Auth e RLS continuam obrigatórios. Nenhum valor de chave foi incluído no Git. Para usar outro projeto, forneça as duas variáveis Vite durante o build; o fallback é específico desta instalação.
+
+O ajuste administrativo reproduzível está em `npm run supabase:production -- --plan` (sem alterações) e `--apply` (projeto e domínio fixos, com validação prévia da chave pública). Ele preserva a chave de criptografia, a confirmação de e-mail e as demais configurações do Auth. Ao mudar de domínio, revise a constante de origem e as listas de redirecionamento/CORS antes de aplicar.
 
 A tela de login foi renderizada em Chromium com a configuração real do projeto. Nenhum usuário real foi criado e nenhum e-mail de teste foi enviado. A validação completa de cadastro, confirmação e login depende do primeiro usuário e da URL final.
 
@@ -34,7 +40,6 @@ A tela de login foi renderizada em Chromium com a configuração real do projeto
 
 - URL HTTPS, versão instalada e credenciais da Evolution, para configurar apenas instâncias oficiais autorizadas.
 - Credenciais Meta e conta/número oficiais para homologar templates e qualidade do número.
-- Projeto/domínio Vercel para publicar o frontend e configurar as URLs definitivas de Auth/CORS.
 - Cadastro do primeiro usuário do Disparai e criação da empresa pelo fluxo autenticado.
 
 Nenhum disparo foi realizado, nenhuma instância existente da Evolution foi alterada e a CentrialHub não foi acessada. Fila com dispatcher/webhooks, Inbox e IA continuam sujeitos ao roadmap; a instalação do banco não habilita esses módulos automaticamente.

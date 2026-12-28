@@ -67,13 +67,21 @@ export function Auth() {
                     ? await supabase.auth.signUp({
                         email: v.email,
                         password: v.password,
+                        options: { emailRedirectTo: window.location.origin },
                       })
                     : await supabase.auth.resetPasswordForEmail(v.email, {
                         redirectTo: window.location.origin + "/recuperar-senha",
                       });
               if (error)
                 throw new Error(
-                  "Verifique seus dados ou as instruções recebidas por e-mail.",
+                  error.code === "email_not_confirmed"
+                    ? "Confirme seu e-mail pelo link recebido antes de entrar."
+                    : error.code === "over_email_send_rate_limit" ||
+                        error.status === 429
+                      ? "Limite de tentativas atingido. Aguarde alguns minutos e tente novamente."
+                      : error.code === "invalid_credentials"
+                        ? "E-mail ou senha incorretos. Confira os dados ou recupere sua senha."
+                        : "Não foi possível concluir. Confira seus dados e tente novamente.",
                 );
               if (mode !== "login")
                 toast.success("Confira seu e-mail para continuar.");

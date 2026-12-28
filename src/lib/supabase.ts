@@ -1,8 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
+import { loadPublicConfig } from "./public-config";
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-export const configured = !!url && !!key;
-export const supabase = configured ? createClient(url, key) : null;
+export let configured = !!url && !!key;
+export let supabase = configured ? createClient(url, key) : null;
+
+export async function initializeSupabase() {
+  if (configured || !import.meta.env.PROD) return;
+  const config = await loadPublicConfig();
+  supabase = createClient(config.url, config.key);
+  configured = true;
+}
 export async function gateway(
   action: string,
   payload: Record<string, unknown> = {},
