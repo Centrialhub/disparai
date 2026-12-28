@@ -116,11 +116,26 @@ async function backend(page: Page, role = "admin") {
         if (body.action === "readiness")
           return route.fulfill({
             json: {
+              evolution: {
+                origin: "https://evolution.example.com",
+                expected_version: "2.3.7",
+                read_only: true,
+              },
               outbound_enabled: false,
               webhook_configured: false,
               graph_version_configured: false,
               openai_configured: false,
               webhook_url: "https://example.test/webhook",
+            },
+          });
+        if (body.action === "evolution.configure")
+          return route.fulfill({
+            json: {
+              version: "2.3.7",
+              authenticated: true,
+              official_count: 1,
+              skipped: [],
+              read_only: true,
             },
           });
         return route.fulfill({
@@ -491,4 +506,38 @@ test("supervisor gerencia agentes mas não altera credenciais administrativas", 
   await expect(
     page.getByRole("button", { name: "Salvar aplicativo Meta", exact: true }),
   ).toBeDisabled();
+});
+
+test("Evolution 2.3.7: formulário protegido, URL autorizada e criação bloqueada", async ({
+  page,
+}) => {
+  const { calls } = await backend(page);
+  await page.goto("/numeros");
+  await page
+    .getByRole("button", { name: "Configurar Evolution", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator('input[name="url"]')).toHaveValue(
+    "https://evolution.example.com",
+  );
+  await expect(dialog.locator('input[name="api_key"]')).toHaveAttribute(
+    "type",
+    "password",
+  );
+  await dialog.locator('input[name="api_key"]').fill("test-key-only-fixture");
+  await dialog.locator('input[name="instances"]').fill("official");
+  await dialog.getByRole("button", { name: "Testar e salvar conexão" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(
+    page.getByText("API Key validada e salva. Evolution 2.3.7."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Cadastrar nova instância oficial" }),
+  ).toBeDisabled();
+  expect(
+    calls.find((c) => c.name === "evolution.configure")?.body.instance_names,
+  ).toEqual(["official"]);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
+    "test-key-only-fixture",
+  );
 });

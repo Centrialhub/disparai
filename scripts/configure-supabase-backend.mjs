@@ -7,16 +7,20 @@ import {
 } from "./provision-supabase.mjs";
 
 export function gatewayDeploymentSource() {
-  const shared = readFileSync(
-    new URL("../supabase/functions/_shared/security.ts", import.meta.url),
-    "utf8",
-  );
+  const shared = ["security", "evolution"]
+    .map((name) =>
+      readFileSync(
+        new URL(`../supabase/functions/_shared/${name}.ts`, import.meta.url),
+        "utf8",
+      ),
+    )
+    .join("\n");
   const entry = readFileSync(
     new URL("../supabase/functions/gateway/index.ts", import.meta.url),
     "utf8",
   )
     .replace(
-      /import\s*\{[^}]+\}\s*from\s*["']\.\.\/_shared\/security\.ts["'];?\s*/s,
+      /import\s*\{[^}]+\}\s*from\s*["']\.\.\/_shared\/(?:security|evolution)\.ts["'];?\s*/gs,
       "",
     )
     .replace(

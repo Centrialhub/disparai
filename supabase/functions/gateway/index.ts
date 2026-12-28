@@ -7,6 +7,15 @@ import {
   isPublicIp,
   trustedEvolutionOrigin,
 } from "../_shared/security.ts";
+import {
+  EvolutionContractError,
+  validatedEvolutionVersion,
+  assertEvolutionReadPath,
+  authorizedEvolutionInstance,
+  evolutionEligibility,
+  evolutionConnectionMetadata,
+  assertEvolutionMetaIdentity,
+} from "../_shared/evolution.ts";
 const env = (name: string) => Deno.env.get(name);
 const uuid = z.uuid();
 const base = z.object({ organization_id: uuid });
@@ -158,8 +167,19 @@ export async function handler(req: Request): Promise<Response> {
       .eq("organization_id", org)
       .eq("user_id", user.id)
       .maybeSingle();
-    let admin=member?.role==='admin';
-    if(!member&&!memberError&&env('SUPABASE_ANON_KEY')){const client=createClient(env('SUPABASE_URL')!,env('SUPABASE_ANON_KEY')!,{global:{headers:{Authorization:token}},auth:{persistSession:false,autoRefreshToken:false}});const result=await client.rpc('my_role',{org});admin=result.data==='admin';}
+    let admin = member?.role === "admin";
+    if (!member && !memberError && env("SUPABASE_ANON_KEY")) {
+      const client = createClient(
+        env("SUPABASE_URL")!,
+        env("SUPABASE_ANON_KEY")!,
+        {
+          global: { headers: { Authorization: token } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        },
+      );
+      const result = await client.rpc("my_role", { org });
+      admin = result.data === "admin";
+    }
     if (memberError || !admin)
       throw new PublicError(
         "Apenas administradores da empresa podem gerenciar integrações.",
@@ -201,6 +221,7 @@ export async function handler(req: Request): Promise<Response> {
       if (error) throw new Error("Audit persistence failed");
     }
     async function evolution(config: Evo, path: string) {
+      assertEvolutionReadPath(path);
       const url = trustedEvolutionOrigin(
         config.url,
         env("EVOLUTION_ALLOWED_ORIGIN"),
@@ -210,16 +231,29 @@ export async function handler(req: Request): Promise<Response> {
     }
     async function verifyVersion(config: Evo) {
       const info = await evolution(config, "/");
-      const expected = env("EVOLUTION_EXPECTED_VERSION");
-      if (
-        !expected ||
-        info.version !== expected ||
-        !["2.4.0"].includes(info.version)
-      )
-        throw new PublicError(
-          "Versão instalada não validada. Configure EVOLUTION_EXPECTED_VERSION após revisar a compatibilidade.",
+      return validatedEvolutionVersion(info, env("EVOLUTION_EXPECTED_VERSION"));
+    }
+    async function authorizedInstances(config: Evo) {
+      const result = [];
+      const names = [...new Set(config.instance_names)];
+      for (let index = 0; index < names.length; index += 5) {
+        const group = await Promise.all(
+          names
+            .slice(index, index + 5)
+            .map(async (name) =>
+              authorizedEvolutionInstance(
+                await evolution(
+                  config,
+                  "/instance/fetchInstances?instanceName=" +
+                    encodeURIComponent(name),
+                ),
+                name,
+              ),
+            ),
         );
-      return String(info.version);
+        result.push(...group);
+      }
+      return result;
     }
     async function graph(config: Meta, path: string, body?: unknown) {
       return requestJson(
@@ -250,11 +284,23 @@ export async function handler(req: Request): Promise<Response> {
         instance_names: data.instance_names,
       };
       const version = await verifyVersion(config);
+      const eligible = evolutionEligibility(await authorizedInstances(config));
       await store("evolution", config);
       await audit(action);
-      return respond({ version });
+      return respond({
+        version,
+        authenticated: true,
+        official_count: eligible.official.length,
+        skipped: eligible.skipped,
+        read_only: env("EVOLUTION_READ_ONLY") !== "false",
+      });
     }
     if (action === "evolution.create") {
+      if (env("EVOLUTION_READ_ONLY") !== "false")
+        throw new PublicError(
+          "Esta implantação consulta somente instâncias existentes. A criação de instâncias Evolution está bloqueada.",
+          403,
+        );
       const data = schemas[action].parse(input);
       const config = await load<Evo>("evolution");
       const version = await verifyVersion(config);
@@ -330,50 +376,60 @@ export async function handler(req: Request): Promise<Response> {
     if (action === "evolution.sync") {
       const config = await load<Evo>("evolution");
       const version = await verifyVersion(config);
-      const pages = await Promise.all(
-        config.instance_names.map((name) =>
-          evolution(
-            config,
-            "/instance/fetchInstances?instanceName=" + encodeURIComponent(name),
-          ),
-        ),
+      const eligible = evolutionEligibility(await authorizedInstances(config));
+      const records = eligible.official.map((instance) =>
+        evolutionConnectionMetadata(instance, org, version),
       );
-      if (pages.some((p) => !Array.isArray(p)))
-        throw new PublicError("Resposta Evolution incompatível.", 502);
-      const result = pages.flat();
-      if (!Array.isArray(result))
-        throw new PublicError(
-          "Formato Evolution incompatível; revise o adaptador para a versão instalada.",
-          502,
-        );
-      const records = result
-        .filter(
-          (i) =>
-            i.integration === "WHATSAPP-BUSINESS" &&
-            config.instance_names.includes(i.name),
-        )
-        .map((i) => ({
-          organization_id: org,
-          name: String(i.name),
-          instance_name: String(i.name),
-          provider: "evolution",
-          business_name:
-            typeof i.profileName === "string" ? i.profileName : null,
-          phone:
-            typeof i.ownerJid === "string" ? i.ownerJid.split("@")[0] : null,
-          status: ["open", "close", "connecting"].includes(i.connectionStatus)
-            ? i.connectionStatus
-            : "unverified",
-          version,
-        }));
-      if (records.length) {
+      if (eligible.skipped.length) {
         const { error } = await db
           .from("connections")
-          .upsert(records, { onConflict: "organization_id,instance_name" });
+          .update({ status: "unverified" })
+          .eq("organization_id", org)
+          .eq("provider", "evolution")
+          .in(
+            "instance_name",
+            eligible.skipped.map((i) => i.name),
+          );
+        if (error) throw new Error("Connection status persistence failed");
+      }
+      if (records.length) {
+        const { data: localConnections, error: lookupError } = await db
+          .from("connections")
+          .select("instance_name,provider,waba_id,phone_number_id")
+          .eq("organization_id", org)
+          .in(
+            "instance_name",
+            records.map((r) => r.instance_name),
+          );
+        if (lookupError) throw new Error("Connection lookup failed");
+        if (localConnections?.some((row) => row.provider !== "evolution"))
+          throw new PublicError(
+            "Um nome de instância coincide com outra conexão local. Nenhuma instância Evolution foi alterada.",
+            409,
+          );
+        const persisted = records.map((record) => {
+          const previous = localConnections?.find(
+            (row) => row.instance_name === record.instance_name,
+          );
+          return {
+            ...record,
+            phone_number_id:
+              record.phone_number_id ?? previous?.phone_number_id ?? null,
+            waba_id: record.waba_id ?? previous?.waba_id ?? null,
+          };
+        });
+        const { error } = await db
+          .from("connections")
+          .upsert(persisted, { onConflict: "organization_id,instance_name" });
         if (error) throw new Error("Connection persistence failed");
       }
       await audit(action);
-      return respond({ count: records.length });
+      return respond({
+        count: records.length,
+        version,
+        skipped: eligible.skipped,
+        read_only: env("EVOLUTION_READ_ONLY") !== "false",
+      });
     }
     if (action === "meta.configure") {
       const data = schemas[action].parse(input);
@@ -385,16 +441,11 @@ export async function handler(req: Request): Promise<Response> {
         "/instance/fetchInstances?instanceName=" +
           encodeURIComponent(target.instance_name),
       );
-      if (
-        !Array.isArray(existing) ||
-        existing.length !== 1 ||
-        existing[0].integration !== "WHATSAPP-BUSINESS" ||
-        existing[0].number !== data.phone_number_id ||
-        existing[0].businessId !== data.waba_id
-      )
-        throw new PublicError(
-          "A WABA e o Phone Number ID devem corresponder à instância oficial instalada. Nenhuma credencial foi alterada.",
-        );
+      const instance = authorizedEvolutionInstance(
+        existing,
+        target.instance_name,
+      );
+      assertEvolutionMetaIdentity(instance, data.phone_number_id, data.waba_id);
       const config: Meta = {
         access_token: data.access_token,
         phone_number_id: data.phone_number_id,
@@ -537,7 +588,7 @@ export async function handler(req: Request): Promise<Response> {
     }
     throw new PublicError("Operação não suportada.");
   } catch (error) {
-    if (error instanceof PublicError)
+    if (error instanceof PublicError || error instanceof EvolutionContractError)
       return respond({ error: error.message }, error.status);
     if (error instanceof SyntaxError)
       return respond({ error: "JSON inválido." }, 400);

@@ -57,3 +57,10 @@ Na consulta real à Management API, o wrapper read_only retornou erro de prepare
 A versão real da Evolution do cliente ainda precisa ser fornecida/verificada. A versão Graph é configuração explícita do aplicativo Meta e não é inventada pelo código. Nenhuma consulta documental é tratada como homologação da conta do cliente.
 
 - Transporte do agendador: https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/database/extensions/http.mdx. Consultados os tipos HTTP request/response, timeout da sessão e `http_set_curlopt`/`http_reset_curlopt`. O transporte final evita gravar Authorization na fila pg_net gerenciada.
+
+Evolution 2.3.7: contrato conferido diretamente na tag oficial `2.3.7` (sem prefixo v):
+
+- [Rotas de instâncias](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/routes/instance.router.ts), [controlador](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/controllers/instance.controller.ts), [retorno das instâncias](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/services/monitor.service.ts).
+- [Autenticação apikey](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/guards/auth.guard.ts), [schema PostgreSQL](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/prisma/postgresql-schema.prisma), [serviço oficial Meta](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/integrations/channel/meta/whatsapp.business.service.ts).
+
+Confirmados: GET `/`, GET `/instance/fetchInstances?instanceName=...`, cabeçalho `apikey`, retorno em lista plana, integração `WHATSAPP-BUSINESS`, `number` como Phone Number ID e `businessId` opcional. Campos privados do retorno são descartados. Nenhuma rota de alteração da instalação existente foi chamada.

@@ -1,7 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { IntegrationSettings } from "../components/IntegrationSettings";
 import { operations, useAdministrator } from "../lib/operations";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Radio,
   Plus,
@@ -34,6 +34,23 @@ export function Connections({ org }: { org: string | null }) {
   const integrations = useLocation().pathname === "/integracoes";
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [evolution, setEvolution] = useState<{
+    origin?: string;
+    expected_version?: string;
+    read_only?: boolean;
+  } | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (org)
+      void operations("readiness", { organization_id: org })
+        .then((result) => {
+          if (active) setEvolution(result.evolution ?? null);
+        })
+        .catch(notifyError);
+    return () => {
+      active = false;
+    };
+  }, [org]);
   async function sync() {
     setBusy(true);
     try {
@@ -41,6 +58,10 @@ export function Connections({ org }: { org: string | null }) {
       toast.success(
         `${result.count} instâncias oficiais autorizadas sincronizadas.`,
       );
+      if (result.skipped?.length)
+        toast.warning(
+          `${result.skipped.length} instâncias ignoradas: não utilizam WHATSAPP-BUSINESS.`,
+        );
       await refresh();
     } catch (e) {
       notifyError(e);
@@ -73,6 +94,18 @@ export function Connections({ org }: { org: string | null }) {
         }
       />
       {integrations && <IntegrationSettings org={org} />}
+      {!org && (
+        <p className="notice">
+          Crie ou selecione sua empresa em Configurações para proteger as
+          credenciais e os números dela.
+        </p>
+      )}
+      <p className="notice">
+        Evolution: versões revisadas 2.3.7 e 2.4.0.{" "}
+        {evolution?.read_only !== false
+          ? "Modo de leitura: nenhuma instância será criada ou alterada."
+          : ""}
+      </p>
       <div className="notice">
         <ShieldCheck size={20} />
         <span>
@@ -140,7 +173,11 @@ export function Connections({ org }: { org: string | null }) {
             description="Configure o acesso à Evolution e informe os nomes exatos das instâncias oficiais autorizadas. Nenhuma instância existente será alterada."
             icon={<PlugZap size={29} />}
             action={
-              <Button variant="outline" onClick={() => setOpen(true)}>
+              <Button
+                disabled={!manage}
+                variant="outline"
+                onClick={() => setOpen(true)}
+              >
                 <Plus size={16} /> Configurar conexão oficial
               </Button>
             }
@@ -148,7 +185,7 @@ export function Connections({ org }: { org: string | null }) {
         </section>
       )}
       <Button
-        disabled={!manage}
+        disabled={!manage || evolution?.read_only !== false}
         variant="ghost"
         className="mt"
         onClick={() => setCreate(true)}
@@ -176,7 +213,17 @@ export function Connections({ org }: { org: string | null }) {
                   .map((s) => s.trim())
                   .filter(Boolean),
               });
-              toast.success(`Conexão validada. Evolution ${result.version}.`);
+              toast.success(
+                `API Key validada e salva. Evolution ${result.version}.`,
+              );
+              if (!result.official_count)
+                toast.warning(
+                  "As instâncias informadas não são WHATSAPP-BUSINESS. Nenhum número será importado para disparos oficiais.",
+                );
+              else
+                toast.success(
+                  `${result.official_count} instâncias oficiais disponíveis. Clique em Sincronizar para importar.`,
+                );
               setOpen(false);
             } catch (e) {
               notifyError(e);
@@ -192,6 +239,7 @@ export function Connections({ org }: { org: string | null }) {
             <input
               type="url"
               name="url"
+              defaultValue={evolution?.origin ?? ""}
               placeholder="https://evolution.suaempresa.com.br"
               required
             />

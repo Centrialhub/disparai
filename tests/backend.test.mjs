@@ -122,4 +122,5 @@ test("backend: cria chave de 32 bytes sem inclui-la no resultado ou no codigo", 
   assert.ok(!gatewayDeploymentSource().includes(key));
   assert.ok(!gatewayDeploymentSource().includes(dummyToken));
   assert.ok(!gatewayDeploymentSource().includes("../_shared/security.ts"));
+  assert.ok(!gatewayDeploymentSource().includes("../_shared/evolution.ts"));
 });

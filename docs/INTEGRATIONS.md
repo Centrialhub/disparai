@@ -10,7 +10,7 @@ O envio usa `POST /{phone-number-id}/messages` na versão Graph configurada. Tem
 
 ## Evolution
 
-O adaptador existente permanece limitado à versão 2.4.0 que teve seu contrato consultado. Configure `EVOLUTION_ALLOWED_ORIGIN` no backend com a origem HTTPS exata e `EVOLUTION_EXPECTED_VERSION` somente depois de conferir a instalação. A interface envia URL, chave e lista de nomes autorizados; os testes e a sincronização são de leitura. Novas instâncias exigem confirmação; instâncias existentes nunca são sobrescritas pelo cadastro.
+O adaptador aceita as versões exatas 2.3.7 e 2.4.0, com contratos revisados. Configure `EVOLUTION_ALLOWED_ORIGIN` no backend com a origem HTTPS exata e `EVOLUTION_EXPECTED_VERSION` somente depois de conferir a instalação. A interface envia URL, chave e lista de nomes autorizados; os testes e a sincronização são de leitura. Com `EVOLUTION_READ_ONLY=true` (padrão seguro), o backend bloqueia criação de instâncias. Na instalação atual, somente consultas GET são autorizadas. Consulte [Evolution 2.3.7](EVOLUTION-2.3.7.md).
 
 Esta auditoria não conectou, alterou ou reiniciou instâncias. Uma versão diferente exige validar e adaptar o contrato antes de liberar; não basta mudar uma string de versão.
 

@@ -32,7 +32,8 @@ Configure pelo painel de segredos do Supabase ou por um arquivo local ignorado c
 - `CREDENTIAL_ENCRYPTION_KEY`: 32 bytes em Base64, somente backend.
 - `ALLOWED_ORIGINS`: origens exatas separadas por vírgula, incluindo o domínio Vercel autorizado.
 - `EVOLUTION_ALLOWED_ORIGIN`: origem HTTPS exata da Evolution, sem caminho/porta/credenciais. Deve resolver para IPs públicos.
-- `EVOLUTION_EXPECTED_VERSION`: versão exata instalada. O adaptador atual aceita 2.4.0, correspondente à fonte revisada. Não altere apenas a string para contornar uma incompatibilidade; revise contrato e testes se a instalação for diferente.
+- `EVOLUTION_READ_ONLY`: mantenha `true` para bloquear criação de instâncias; ausência também bloqueia. Não habilita disparos.
+- `EVOLUTION_EXPECTED_VERSION`: versão exata instalada. O adaptador aceita 2.3.7 e 2.4.0, correspondentes às fontes revisadas. Não altere apenas a string para contornar uma incompatibilidade; revise contrato e testes se a instalação for diferente.
 - `META_GRAPH_VERSION`: versão Graph ativa e suportada para seu app, confirmada no painel e documentação da Meta. Nenhuma versão é presumida.
 
 SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são injetadas pelo runtime Edge. Nunca as replique no frontend.

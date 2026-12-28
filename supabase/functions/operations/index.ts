@@ -42,6 +42,11 @@ export async function handler(request: Request) {
         secret_kind: "meta_app",
       });
       return respond({
+        evolution: {
+          origin: env("EVOLUTION_ALLOWED_ORIGIN") ?? null,
+          expected_version: env("EVOLUTION_EXPECTED_VERSION") ?? null,
+          read_only: env("EVOLUTION_READ_ONLY") !== "false",
+        },
         outbound_enabled: env("OUTBOUND_ENABLED") === "true",
         graph_version_configured: !!env("META_GRAPH_VERSION") || !!metaApp,
         webhook_configured:
