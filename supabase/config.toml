@@ -1,0 +1,17 @@
+project_id = "disparai"
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+[db]
+port = 54322
+major_version = 17
+[studio]
+port = 54323
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/recuperar-senha"]
+minimum_password_length = 10
+[functions.gateway]
+verify_jwt = false
+# JWT verified explicitly with auth.getUser in the handler; supports current signing keys.

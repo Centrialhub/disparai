@@ -1,0 +1,401 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  Link,
+  Navigate,
+} from "react-router-dom";
+import type { Session } from "@supabase/supabase-js";
+import {
+  LayoutDashboard,
+  MessagesSquare,
+  Send,
+  Bot,
+  BookOpen,
+  Users,
+  FileCheck2,
+  Radio,
+  BarChart3,
+  PlugZap,
+  Settings,
+  MessageSquare,
+  ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  Moon,
+  LogOut,
+  ArrowUpRight,
+  Menu,
+  X,
+  ShieldCheck,
+  Workflow,
+  Search,
+} from "lucide-react";
+import { Button } from "./components/ui/button";
+import { Loading } from "./components/common";
+import { configured, supabase } from "./lib/supabase";
+import { notifyError } from "./lib/data";
+import { Auth, ResetPassword } from "./pages/Auth";
+import { Dashboard } from "./pages/Dashboard";
+import { Contacts } from "./pages/Contacts";
+import { Campaigns, CampaignWizard } from "./pages/Campaigns";
+import { Connections } from "./pages/Connections";
+import { Templates } from "./pages/Templates";
+import { Settings as SettingsPage } from "./pages/Settings";
+import { Upcoming } from "./pages/Upcoming";
+const nav = [
+  { to: "/", label: "Visão geral", icon: LayoutDashboard },
+  { to: "/conversas", label: "Conversas", icon: MessagesSquare, phase: 2 },
+  { to: "/campanhas", label: "Campanhas", icon: Send },
+  { to: "/agentes", label: "Agentes de IA", icon: Bot, phase: 3 },
+  {
+    to: "/conhecimento",
+    label: "Base de conhecimento",
+    icon: BookOpen,
+    phase: 3,
+  },
+  { to: "/contatos", label: "Contatos", icon: Users },
+  { to: "/templates", label: "Templates", icon: FileCheck2 },
+  { to: "/numeros", label: "Meus números", icon: Radio },
+  { to: "/relatorios", label: "Relatórios", icon: BarChart3, phase: 2 },
+];
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(configured);
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [org, setOrg] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [dark, setDark] = useState(
+    () => localStorage.getItem("disparai-theme") === "dark",
+  );
+  const [globalSearch, setGlobalSearch] = useState("");
+  const location = useLocation();
+  const authUser = useRef<string | null>(null);
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    localStorage.setItem("disparai-theme", dark ? "dark" : "light");
+  }, [dark]);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => {
+      authUser.current = data.session?.user.id ?? null;
+      setSession(data.session);
+      setLoading(false);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, s) => {
+      if (authUser.current !== (s?.user.id ?? null)) {
+        setOrgs([]);
+        setOrg(null);
+        authUser.current = s?.user.id ?? null;
+      }
+      setSession(s);
+      setLoading(false);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+  const loadOrgs = useCallback(async () => {
+    if (!supabase || !session) {
+      setOrgs([]);
+      setOrg(null);
+      return;
+    }
+    const { data, error } = await supabase
+      .from("organizations")
+      .select("id,name")
+      .order("created_at");
+    if (error) {
+      notifyError(
+        new Error(
+          "Não foi possível carregar suas empresas. Verifique se as migrations foram aplicadas.",
+        ),
+      );
+      return;
+    }
+    setOrgs(data ?? []);
+    setOrg((current) =>
+      data?.some((o) => o.id === current) ? current : (data?.[0]?.id ?? null),
+    );
+  }, [session]);
+  useEffect(() => {
+    void loadOrgs();
+  }, [loadOrgs]);
+  useEffect(() => {
+    setMobile(false);
+    setGlobalSearch("");
+  }, [location.pathname]);
+  if (loading)
+    return (
+      <div className="app-loading">
+        <Loading />
+      </div>
+    );
+  if (location.pathname === "/recuperar-senha") return <ResetPassword />;
+  if (configured && !session) return <Auth />;
+  const current = nav.find((n) =>
+    n.to === "/"
+      ? location.pathname === "/"
+      : location.pathname.startsWith(n.to),
+  );
+  return (
+    <div className={"app " + (collapsed ? "sidebar-collapsed" : "")}>
+      <div
+        className={"mobile-scrim " + (mobile ? "visible" : "")}
+        onClick={() => setMobile(false)}
+      />
+      <aside className={"sidebar " + (mobile ? "mobile-open" : "")}>
+        <Link to="/" className="brand">
+          <span className="brand-mark">
+            <MessageSquare size={23} />
+          </span>
+          <span className="brand-word">
+            disparai<span className="brand-dot">.</span>
+          </span>
+        </Link>
+        <div className="workspace-selector">
+          <span className="workspace-icon">
+            {orgs
+              .find((o) => o.id === org)
+              ?.name.slice(0, 1)
+              .toUpperCase() ?? "D"}
+          </span>
+          <span className="workspace-copy">
+            <b>
+              {orgs.find((o) => o.id === org)?.name ?? "Seu espaço de trabalho"}
+            </b>
+            <small>Ambiente da empresa</small>
+          </span>
+          {orgs.length > 1 ? (
+            <select
+              aria-label="Selecionar empresa"
+              value={org ?? ""}
+              onChange={(e) => setOrg(e.target.value)}
+            >
+              {orgs.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <ChevronDown size={14} />
+          )}
+        </div>
+        <div className="nav-label">PRINCIPAL</div>
+        <nav aria-label="Navegação principal">
+          {nav.map((n) => (
+            <NavLink
+              to={n.to}
+              end={n.to === "/"}
+              key={n.to}
+              title={collapsed ? n.label : undefined}
+            >
+              <n.icon size={19} />
+              <span>{n.label}</span>
+              {n.phase && <span className="nav-soon">Em breve</span>}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="nav-divider" />
+        <div className="nav-label">ESPAÇO DE TRABALHO</div>
+        <nav aria-label="Espaço de trabalho">
+          <NavLink to="/integracoes">
+            <PlugZap size={19} />
+            <span>Integrações</span>
+          </NavLink>
+          <NavLink to="/automacoes">
+            <Workflow size={19} />
+            <span>Automações</span>
+            <span className="nav-soon">Em breve</span>
+          </NavLink>
+          <NavLink to="/configuracoes">
+            <Settings size={19} />
+            <span>Configurações</span>
+          </NavLink>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="official-card">
+            <span>
+              <ShieldCheck size={17} /> OFICIAL POR NATUREZA
+            </span>
+            <p>
+              Mais confiança em
+              <br />
+              cada conversa.
+            </p>
+            <Link to="/numeros">
+              Conhecer conexões <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          <button
+            className="sidebar-collapse"
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={18} />
+            ) : (
+              <>
+                <PanelLeftClose size={18} />
+                <span>Recolher menu</span>
+              </>
+            )}
+          </button>
+          <div className="powered">
+            uma solução{" "}
+            <b>
+              IntegraLabs<span>↗</span>
+            </b>
+          </div>
+        </div>
+      </aside>
+      <div className="app-main">
+        <header className="topbar">
+          <div className="topbar-left">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="mobile-menu"
+              aria-label="Abrir menu"
+              onClick={() => setMobile(!mobile)}
+            >
+              {mobile ? <X size={21} /> : <Menu size={21} />}
+            </Button>
+            <span className="breadcrumb">
+              Workspace <span>/</span>{" "}
+              <b>
+                {current?.label ??
+                  (location.pathname === "/configuracoes"
+                    ? "Configurações"
+                    : "Integrações")}
+              </b>
+            </span>
+          </div>
+          <div className="topbar-actions">
+            <div className="global-search">
+              <Search size={16} />
+              <input
+                aria-label="Buscar área"
+                placeholder="Buscar no Disparai..."
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+              />
+              <kbd>⌕</kbd>
+              {globalSearch && (
+                <div className="search-results">
+                  {nav
+                    .filter((n) =>
+                      n.label
+                        .toLowerCase()
+                        .includes(globalSearch.toLowerCase()),
+                    )
+                    .map((n) => (
+                      <Link key={n.to} to={n.to}>
+                        <n.icon size={16} />
+                        {n.label}
+                      </Link>
+                    ))}
+                  {!nav.some((n) =>
+                    n.label.toLowerCase().includes(globalSearch.toLowerCase()),
+                  ) && <span>Nenhuma área encontrada</span>}
+                </div>
+              )}
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={dark ? "Ativar tema claro" : "Ativar tema escuro"}
+              onClick={() => setDark(!dark)}
+            >
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
+            </Button>
+            <div className="topbar-divider" />
+            <Link to="/configuracoes" className="user-menu">
+              <span className="avatar">
+                {session?.user.email?.slice(0, 2).toUpperCase() ?? "D"}
+              </span>
+              <span>
+                <b>{session?.user.email?.split("@")[0] ?? "Seu workspace"}</b>
+                <small>
+                  {configured ? "Minha conta" : "Configuração inicial"}
+                </small>
+              </span>
+              <ChevronDown size={13} />
+            </Link>
+            {session && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Sair"
+                onClick={() => void supabase?.auth.signOut()}
+              >
+                <LogOut size={17} />
+              </Button>
+            )}
+          </div>
+        </header>
+        {!configured && (
+          <div className="setup-banner">
+            <span>
+              <span className="amber-dot" />
+              Configuração inicial · Conecte seu novo Supabase para salvar e
+              acessar dados reais.
+            </span>
+            <Link to="/configuracoes">
+              Configurar ambiente <ArrowRightSmall />
+            </Link>
+          </div>
+        )}
+        {configured && !org && (
+          <div className="setup-banner">
+            <span>Crie sua primeira empresa para começar.</span>
+            <Link to="/configuracoes">
+              Criar empresa <ArrowRightSmall />
+            </Link>
+          </div>
+        )}
+        <main className="content" key={org ?? "setup"}>
+          <Routes>
+            <Route path="/" element={<Dashboard org={org} />} />
+            <Route path="/contatos" element={<Contacts org={org} />} />
+            <Route path="/campanhas" element={<Campaigns org={org} />} />
+            <Route
+              path="/campanhas/nova"
+              element={<CampaignWizard org={org} />}
+            />
+            <Route path="/numeros" element={<Connections org={org} />} />
+            <Route path="/integracoes" element={<Connections org={org} />} />
+            <Route path="/templates" element={<Templates org={org} />} />
+            <Route
+              path="/configuracoes"
+              element={<SettingsPage org={org} onCreated={loadOrgs} />}
+            />
+            {[
+              "/conversas",
+              "/agentes",
+              "/conhecimento",
+              "/relatorios",
+              "/automacoes",
+            ].map((p) => (
+              <Route key={p} path={p} element={<Upcoming />} />
+            ))}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+        <footer className="app-footer">
+          <span>© {new Date().getFullYear()} Disparai · IntegraLabs</span>
+          <span>
+            <span className="green-dot" /> Conexões que fazem a diferença.
+          </span>
+        </footer>
+      </div>
+    </div>
+  );
+}
+function ArrowRightSmall() {
+  return <ArrowUpRight size={13} />;
+}
