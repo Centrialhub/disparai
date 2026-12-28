@@ -365,3 +365,116 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "cadastro Meta: persiste identificadores pendentes sem credenciais ou provedores e preserva conexão validada",
+  async () => {
+    const org = "11111111-1111-4111-8111-111111111111";
+    const names = [
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "CREDENTIAL_ENCRYPTION_KEY",
+    ];
+    const previous = names.map((n) => Deno.env.get(n));
+    Deno.env.set(names[0], "https://draft.invalid");
+    Deno.env.set(names[1], "unit-server-key");
+    Deno.env.delete(names[2]);
+    const original = globalThis.fetch;
+    let row: Record<string, unknown> | null = null,
+      role = "admin",
+      audits = 0;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      assert(
+        url.startsWith("https://draft.invalid/"),
+        "Draft must never call external providers",
+      );
+      if (url.includes("/auth/v1/user"))
+        return Response.json({
+          id: "22222222-2222-4222-8222-222222222222",
+          role: "authenticated",
+        });
+      if (url.includes("/organization_members")) return Response.json({ role });
+      if (url.includes("/audit_logs")) {
+        audits++;
+        return Response.json(null, { status: 201 });
+      }
+      assert(url.includes("/connections"), "No credential RPCs allowed");
+      if (init?.method !== "POST")
+        assert(url.includes(org), "Reads and updates must be tenant scoped");
+      if (init?.method === "POST") {
+        assert(
+          new Headers(init.headers)
+            .get("prefer")
+            ?.includes("ignore-duplicates"),
+        );
+        const body = JSON.parse(String(init.body));
+        assert(
+          body.organization_id === org &&
+            body.status === "unverified" &&
+            body.phone_number_id === null &&
+            body.pending_phone_number_id === "123456",
+        );
+        row ??= body;
+        return Response.json(null, { status: 201 });
+      }
+      if (init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body));
+        assert(Object.keys(body).length === 1 && body.name);
+        Object.assign(row!, body);
+        return Response.json(null);
+      }
+      return Response.json(row);
+    };
+    const request = (extra: Record<string, unknown> = {}) =>
+      new Request("https://edge.invalid", {
+        method: "POST",
+        headers: { authorization: "Bearer user-jwt" },
+        body: JSON.stringify({
+          action: "meta.draft",
+          organization_id: org,
+          name: "Número oficial",
+          phone_number_id: "123456",
+          waba_id: "987654",
+          ...extra,
+        }),
+      });
+    try {
+      let r = await operations(request());
+      let body = await r.json();
+      assert(
+        r.status === 200 && body.status === "unverified",
+        JSON.stringify(body),
+      );
+      assert(audits === 1 && row);
+      const persisted = row as unknown as Record<string, unknown>;
+      persisted.status = "open";
+      persisted.phone_number_id = "123456";
+      persisted.pending_phone_number_id = null;
+      r = await operations(request({ name: "Nome atualizado" }));
+      body = await r.json();
+      assert(r.status === 200 && body.status === "open", JSON.stringify(body));
+      assert(persisted.name === "Nome atualizado");
+      r = await operations(request({ waba_id: "999999" }));
+      assert(r.status === 409);
+      await r.body?.cancel();
+      role = "supervisor";
+      r = await operations(request());
+      assert(r.status === 403);
+      await r.body?.cancel();
+      role = "admin";
+      r = await operations(
+        request({ access_token: "forbidden-browser-token" }),
+      );
+      assert(r.status === 400);
+      await r.body?.cancel();
+    } finally {
+      globalThis.fetch = original;
+      names.forEach((n, i) =>
+        previous[i] === undefined
+          ? Deno.env.delete(n)
+          : Deno.env.set(n, previous[i]!),
+      );
+    }
+  },
+);

@@ -82,6 +82,107 @@ export async function handler(request: Request) {
         "Apenas administradores e supervisores podem executar esta operação.",
         403,
       );
+    if (action === "meta.draft") {
+      if (member.role !== "admin")
+        throw new SafeError(
+          "Apenas administradores podem cadastrar números.",
+          403,
+        );
+      const identifiers = z
+        .object({
+          name: z.string().trim().min(2).max(120),
+          phone_number_id: z.string().regex(/^\d{1,30}$/),
+          waba_id: z.string().regex(/^\d{1,30}$/),
+        })
+        .parse(input);
+      const { data: existing, error: lookupError } = await db
+        .from("connections")
+        .select("id,provider,status,waba_id")
+        .eq("organization_id", org)
+        .or(
+          `phone_number_id.eq.${identifiers.phone_number_id},pending_phone_number_id.eq.${identifiers.phone_number_id}`,
+        )
+        .maybeSingle();
+      if (lookupError)
+        throw new SafeError(
+          "Não foi possível verificar o cadastro existente.",
+          503,
+        );
+      if (existing?.provider === "evolution")
+        throw new SafeError(
+          "Este número pertence a uma conexão Evolution. Use a configuração dessa conexão.",
+          409,
+        );
+      if (existing && existing.waba_id !== identifiers.waba_id)
+        throw new SafeError(
+          "A WABA informada difere do cadastro existente. Confira os identificadores antes de alterar a conexão.",
+          409,
+        );
+      const write = existing
+        ? await db
+            .from("connections")
+            .update({ name: identifiers.name })
+            .eq("organization_id", org)
+            .eq("id", existing.id)
+        : await db.from("connections").upsert(
+            {
+              id: crypto.randomUUID(),
+              organization_id: org,
+              provider: "meta",
+              instance_name: "meta_" + identifiers.phone_number_id,
+              name: identifiers.name,
+              phone_number_id: null,
+              pending_phone_number_id: identifiers.phone_number_id,
+              waba_id: identifiers.waba_id,
+              status: "unverified",
+            },
+            {
+              onConflict: "organization_id,instance_name",
+              ignoreDuplicates: true,
+            },
+          );
+      if (write.error)
+        throw new SafeError(
+          "Cadastro não confirmado. Confira os identificadores e atualize a lista antes de tentar novamente.",
+          409,
+        );
+      // A concurrent validation must never be overwritten by a draft save.
+      const { data: record, error: readError } = await db
+        .from("connections")
+        .select("id,status,waba_id,provider")
+        .eq("organization_id", org)
+        .or(
+          `phone_number_id.eq.${identifiers.phone_number_id},pending_phone_number_id.eq.${identifiers.phone_number_id}`,
+        )
+        .single();
+      if (
+        readError ||
+        !record ||
+        record.provider !== "meta" ||
+        record.waba_id !== identifiers.waba_id
+      )
+        throw new SafeError(
+          "Cadastro não confirmado. Atualize a lista antes de tentar novamente.",
+          409,
+        );
+      const { error: auditError } = await db.from("audit_logs").insert({
+        organization_id: org,
+        actor_id: member.user.id,
+        action: "connection.draft",
+        entity_type: "connection",
+        entity_id: record.id,
+      });
+      if (auditError)
+        throw new SafeError(
+          "Número cadastrado; auditoria não confirmada. Atualize a lista antes de repetir.",
+          409,
+        );
+      return respond({
+        saved: true,
+        connection_id: record.id,
+        status: record.status,
+      });
+    }
     if (action === "meta.connect") {
       if (member.role !== "admin")
         throw new SafeError(
@@ -99,7 +200,9 @@ export async function handler(request: Request) {
         .from("connections")
         .select("id,provider")
         .eq("organization_id", org)
-        .eq("phone_number_id", identifiers.phone_number_id)
+        .or(
+          `phone_number_id.eq.${identifiers.phone_number_id},pending_phone_number_id.eq.${identifiers.phone_number_id}`,
+        )
         .maybeSingle();
       if (existingError)
         throw new SafeError("Não foi possível verificar o número.", 503);
@@ -163,6 +266,7 @@ export async function handler(request: Request) {
             instance_name: "meta_" + config.phone_number_id,
             name: identifiers.name,
             phone_number_id: config.phone_number_id,
+            pending_phone_number_id: null,
             waba_id: config.waba_id,
             phone: phone.display_phone_number,
             business_name: phone.verified_name,

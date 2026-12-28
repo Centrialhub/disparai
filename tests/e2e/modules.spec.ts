@@ -6,7 +6,7 @@ const org = "11111111-1111-4111-8111-111111111111",
   template = "55555555-5555-4555-8555-555555555555",
   conversation = "66666666-6666-4666-8666-666666666666";
 type RecordData = Record<string, unknown>;
-async function backend(page: Page, role = "admin") {
+async function backend(page: Page, role = "admin", empty = false) {
   const userData = {
     id: user,
     email: "teste@example.com",
@@ -98,6 +98,10 @@ async function backend(page: Page, role = "admin") {
       }),
     ],
   };
+  if (empty) {
+    tables.organizations = [];
+    tables.connections = [];
+  }
   const calls: { name: string; body: RecordData }[] = [];
   await page.route(
     "https://benxvkkscvnouuosdtyx.supabase.co/**",
@@ -128,6 +132,34 @@ async function backend(page: Page, role = "admin") {
               webhook_url: "https://example.test/webhook",
             },
           });
+        if (body.action === "meta.draft") {
+          const current = tables.connections.find(
+            (r) =>
+              (r.phone_number_id ?? r.pending_phone_number_id) ===
+              body.phone_number_id,
+          );
+          if (current) Object.assign(current, { name: body.name });
+          else
+            tables.connections.push(
+              row({
+                id: connection,
+                provider: "meta",
+                status: "unverified",
+                instance_name: "meta_" + body.phone_number_id,
+                name: body.name,
+                waba_id: body.waba_id,
+                phone_number_id: null,
+                pending_phone_number_id: body.phone_number_id,
+              }),
+            );
+          return route.fulfill({
+            json: {
+              saved: true,
+              connection_id: connection,
+              status: current?.status ?? "unverified",
+            },
+          });
+        }
         if (body.action === "evolution.test")
           return route.fulfill({
             json: {
@@ -147,6 +179,10 @@ async function backend(page: Page, role = "admin") {
         const name = path.split("/").pop()!,
           body = req.postDataJSON();
         calls.push({ name, body });
+        if (name === "create_organization") {
+          tables.organizations.push(row({ id: org, name: body.org_name }));
+          return route.fulfill({ json: org });
+        }
         if (name === "has_role")
           return route.fulfill({ json: body.roles.includes(role) });
         if (name === "manage_resource") {
@@ -534,7 +570,9 @@ test("Evolution 2.3.7: teste usa credenciais do backend sem campos secretos no p
   await dialog.locator('input[name="phone_number_id"]').fill("123456");
   await dialog.getByRole("button", { name: "Validar e salvar" }).click();
   await expect(
-    page.getByText("Configure a integração antes de continuar."),
+    page
+      .getByRole("alert")
+      .filter({ hasText: "Configure a integração antes de continuar." }),
   ).toBeVisible();
   expect(calls.find((c) => c.name === "meta.connect")?.body).not.toHaveProperty(
     "access_token",
@@ -551,4 +589,77 @@ test("Evolution 2.3.7: teste usa credenciais do backend sem campos secretos no p
       exact: false,
     }),
   ).toBeVisible();
+});
+
+test("Meus números cria empresa na própria tela, salva cadastro pendente e mantém após recarregar", async ({
+  page,
+}) => {
+  const { calls, tables } = await backend(page, "admin", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/numeros");
+  await expect(
+    page.getByRole("button", { name: "Conectar Meta Cloud", exact: true }),
+  ).toBeEnabled();
+  await page
+    .getByRole("button", { name: "Conectar Meta Cloud", exact: true })
+    .click();
+  await expect(
+    page.getByLabel("Nome da empresa", { exact: true }),
+  ).toBeFocused();
+  await page
+    .getByLabel("Nome da empresa", { exact: true })
+    .fill("Empresa operacional");
+  await page
+    .getByRole("button", { name: "Criar empresa e continuar", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/numeros/);
+  await dialog
+    .getByLabel("Nome do número", { exact: true })
+    .fill("Atendimento oficial");
+  await dialog.getByLabel("Phone Number ID", { exact: true }).fill("123456");
+  await dialog.getByLabel("WABA ID", { exact: true }).fill("987654");
+  await dialog
+    .getByRole("button", { name: "Salvar cadastro", exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  await expect(
+    page
+      .locator(".connection-card")
+      .getByText("Aguardando validação", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".connection-card")).toContainText("987654");
+  await expect(page.locator(".connection-card")).toContainText("123456");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.reload();
+  await expect(page.locator(".workspace-copy")).toContainText(
+    "Empresa operacional",
+  );
+  await expect(page.locator(".connection-card")).toContainText(
+    "Atendimento oficial",
+  );
+  await page
+    .getByRole("button", {
+      name: "Configurar identificadores Meta",
+      exact: true,
+    })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Validar e salvar", exact: true })
+    .click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Configure a integração antes de continuar.",
+  );
+  await expect(dialog.getByLabel("WABA ID", { exact: true })).toHaveValue(
+    "987654",
+  );
+  expect(tables.connections[0].status).toBe("unverified");
+  expect(calls.filter((c) => c.name === "create_organization")).toHaveLength(1);
+  expect(calls.find((c) => c.name === "meta.draft")?.body).not.toHaveProperty(
+    "access_token",
+  );
+  expect(calls.some((c) => /send|prepare|worker/.test(c.name))).toBe(false);
 });

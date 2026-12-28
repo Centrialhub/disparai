@@ -1,4 +1,5 @@
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { OrganizationSetup } from "../components/OrganizationSetup";
 import { IntegrationSettings } from "../components/IntegrationSettings";
 import { operations, useAdministrator } from "../lib/operations";
 import { useEffect, useState } from "react";
@@ -24,11 +25,19 @@ import {
   statusLabel,
 } from "../components/common";
 import { useRows, notifyError, type Row } from "../lib/data";
-import { gateway } from "../lib/supabase";
-export function Connections({ org }: { org: string | null }) {
+import { gateway, configured } from "../lib/supabase";
+export function Connections({
+  org,
+  onOrganizationCreated,
+}: {
+  org: string | null;
+  onOrganizationCreated: (id?: string) => Promise<void>;
+}) {
+  const [search, setSearch] = useSearchParams();
   const { rows, loading, error, refresh } = useRows("connections", org);
   const [meta, setMeta] = useState<Row | null>(null);
-  const [direct, setDirect] = useState(false);
+  const [direct, setDirect] = useState(search.get("connect") === "meta");
+  const [formError, setFormError] = useState("");
   const manage = useAdministrator(org);
   const integrations = useLocation().pathname === "/integracoes";
   const [busy, setBusy] = useState(false);
@@ -53,6 +62,30 @@ export function Connections({ org }: { org: string | null }) {
       active = false;
     };
   }, [org]);
+  function clearIntent() {
+    setSearch(
+      (current) => {
+        current.delete("connect");
+        return current;
+      },
+      { replace: true },
+    );
+  }
+  function startMeta() {
+    setFormError("");
+    if (!org) {
+      setSearch(
+        (current) => {
+          current.set("connect", "meta");
+          return current;
+        },
+        { replace: true },
+      );
+      document.getElementById("connection-company-name")?.focus();
+      return;
+    }
+    setDirect(true);
+  }
   async function testEvolution() {
     setBusy(true);
     try {
@@ -101,7 +134,10 @@ export function Connections({ org }: { org: string | null }) {
             >
               <RefreshCw size={16} /> Sincronizar
             </Button>
-            <Button disabled={!manage} onClick={() => setDirect(true)}>
+            <Button
+              disabled={!configured || busy || (!!org && !manage)}
+              onClick={startMeta}
+            >
               Conectar Meta Cloud
             </Button>
             <Button
@@ -114,10 +150,12 @@ export function Connections({ org }: { org: string | null }) {
         }
       />
       {integrations && <IntegrationSettings org={org} />}
-      {!org && (
+      {!org && <OrganizationSetup onCreated={onOrganizationCreated} />}
+      {org && (
         <p className="notice">
-          Crie ou selecione sua empresa em Configurações para proteger as
-          credenciais e os números dela.
+          Cadastre os identificadores do número e valide a conexão depois de
+          configurar as credenciais no backend. Nenhuma mensagem é enviada neste
+          cadastro.
         </p>
       )}
       <p className="notice">
@@ -152,7 +190,9 @@ export function Connections({ org }: { org: string | null }) {
                 <Badge tone={r.status === "open" ? "green" : "neutral"}>
                   {r.provider === "meta" && r.status === "open"
                     ? "Credenciais verificadas"
-                    : (statusLabel[String(r.status)] ?? String(r.status))}
+                    : r.status === "unverified"
+                      ? "Aguardando validação"
+                      : (statusLabel[String(r.status)] ?? String(r.status))}
                 </Badge>
               </div>
               <h2>{String(r.name)}</h2>
@@ -164,7 +204,13 @@ export function Connections({ org }: { org: string | null }) {
                 </div>
                 <div>
                   <dt>Phone Number ID</dt>
-                  <dd>{String(r.phone_number_id ?? "Não informado")}</dd>
+                  <dd>
+                    {String(
+                      r.phone_number_id ??
+                        r.pending_phone_number_id ??
+                        "Não informado",
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt>Instância</dt>
@@ -187,9 +233,17 @@ export function Connections({ org }: { org: string | null }) {
                   </dd>
                 </div>
               </dl>
+              {r.status === "unverified" && (
+                <p className="notice">
+                  Cadastro salvo. Valide o acesso à Meta e configure o webhook
+                  de retorno para concluir a conexão.
+                </p>
+              )}
               <Button
+                disabled={!manage}
                 variant="outline"
                 onClick={() => {
+                  setFormError("");
                   setMeta(r);
                   setDirect(r.provider === "meta");
                 }}
@@ -199,43 +253,51 @@ export function Connections({ org }: { org: string | null }) {
             </section>
           ))}
         </div>
-      ) : (
+      ) : org ? (
         <section className="panel mt">
           <Empty
             title="Sua empresa mais perto dos clientes"
-            description="As credenciais e as instâncias autorizadas são cadastradas pelo administrador no backend. Depois, sincronize os números oficiais."
+            description="Cadastre o WABA ID e o Phone Number ID do número oficial. Você pode salvar os identificadores antes de validar a conexão."
             icon={<PlugZap size={29} />}
             action={
-              <Button
-                disabled={!manage}
-                variant="outline"
-                onClick={() => void testEvolution()}
-              >
-                <Plus size={16} /> Testar conexão oficial
+              <Button disabled={!manage} variant="outline" onClick={startMeta}>
+                <Plus size={16} /> Cadastrar número oficial
               </Button>
             }
           />
         </section>
-      )}
+      ) : null}
       <Dialog
-        open={!!meta || direct}
+        open={!!org && (!!meta || direct)}
         onOpenChange={(o) => {
           if (!o) {
             setMeta(null);
             setDirect(false);
+            setFormError("");
+            clearIntent();
           }
         }}
         title="Acesso à Meta"
-        description="Informe os identificadores do número autorizado. O token será consultado exclusivamente no backend."
+        description="Salve os identificadores para continuar a configuração. A validação usa as credenciais mantidas exclusivamente no backend."
       >
         <form
           autoComplete="off"
           onSubmit={async (e) => {
+            const validate =
+              !direct ||
+              (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                "value",
+              ) === "validate";
             const v = formValues(e);
             setBusy(true);
+            setFormError("");
             try {
               await (direct ? operations : gateway)(
-                direct ? "meta.connect" : "meta.configure",
+                direct
+                  ? validate
+                    ? "meta.connect"
+                    : "meta.draft"
+                  : "meta.configure",
                 {
                   organization_id: org,
                   connection_id: meta?.id,
@@ -244,17 +306,31 @@ export function Connections({ org }: { org: string | null }) {
                   waba_id: v.waba_id,
                 },
               );
-              toast.success("Acesso Meta validado e salvo.");
+              toast.success(
+                validate
+                  ? "Acesso Meta validado e salvo."
+                  : "Número cadastrado. Aguardando validação da conexão.",
+              );
               setMeta(null);
               setDirect(false);
+              clearIntent();
               await refresh();
             } catch (e) {
-              notifyError(e);
+              setFormError(
+                e instanceof Error
+                  ? e.message
+                  : "Não foi possível concluir. Seus identificadores foram mantidos neste formulário.",
+              );
             } finally {
               setBusy(false);
             }
           }}
         >
+          {formError && (
+            <p className="notice error" role="alert">
+              {formError}
+            </p>
+          )}
           {direct && (
             <Field label="Nome do número">
               <input
@@ -271,7 +347,9 @@ export function Connections({ org }: { org: string | null }) {
               name="phone_number_id"
               required
               pattern="[0-9]+"
-              defaultValue={String(meta?.phone_number_id ?? "")}
+              defaultValue={String(
+                meta?.phone_number_id ?? meta?.pending_phone_number_id ?? "",
+              )}
             />
           </Field>
           <Field label="WABA ID">
@@ -282,7 +360,18 @@ export function Connections({ org }: { org: string | null }) {
               defaultValue={String(meta?.waba_id ?? "")}
             />
           </Field>
-          <Submit busy={busy}>Validar e salvar</Submit>
+          <div className="actions">
+            {direct && <Submit busy={busy || !manage}>Salvar cadastro</Submit>}
+            <Button
+              type="submit"
+              name="operation"
+              value="validate"
+              disabled={busy || !manage}
+              variant={direct ? "outline" : "default"}
+            >
+              Validar e salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </>

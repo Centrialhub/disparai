@@ -34,7 +34,7 @@ npm run integrations:provision -- --organization UUID_DA_EMPRESA --provider evol
 
 Repita com `meta-number`, `meta-app` ou `openai` conforme necessário. Não use o ID do projeto Supabase como ID da empresa. Obtenha o UUID da empresa cadastrada no DisparAI. Não há empresa padrão implícita.
 
-O resultado `stored:true, validated:false` informa armazenamento, sem fingir validação com o provedor. No painel, Testar Evolution verifica versão e autenticação por GET das instâncias previamente autorizadas. Sincronizar importa somente WHATSAPP-BUSINESS. Meus números recebe nome, WABA ID e Phone Number ID; o backend encontra a credencial correspondente por empresa/número e verifica a relação na Graph API antes de vincular uma conexão. Uma WABA divergente é rejeitada antes de consultar a Meta.
+O resultado `stored:true, validated:false` informa armazenamento, sem fingir validação com o provedor. No painel, Testar Evolution verifica versão e autenticação por GET das instâncias previamente autorizadas. Sincronizar importa somente WHATSAPP-BUSINESS. [Meus números](NUMBER-ONBOARDING.md) permite criar a empresa e salvar o cadastro pendente com nome, WABA ID e Phone Number ID; o backend encontra a credencial correspondente por empresa/número e verifica a relação na Graph API antes de vincular uma conexão. Uma WABA divergente é rejeitada antes de consultar a Meta.
 
 ## Compatibilidade e publicação
 

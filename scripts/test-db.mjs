@@ -406,6 +406,39 @@ try {
   ok("exclusão preserva dados da outra empresa", () =>
     assert.equal(other.rowCount, 1),
   );
+  const pendingId = randomUUID(),
+    verifiedId = randomUUID();
+  await admin.query(
+    "insert into connections(id,organization_id,provider,instance_name,name,pending_phone_number_id,waba_id,status) values($1,$2,'meta','pending-test','Pending number','99999999999999999999','88888','unverified')",
+    [pendingId, ids.org1],
+  );
+  await admin.query(
+    "insert into connections(id,organization_id,provider,instance_name,name,phone_number_id,waba_id,status) values($1,$2,'meta','verified-test','Verified number','99999999999999999999','88888','open')",
+    [verifiedId, ids.org2],
+  );
+  ok(
+    "cadastro pendente não reserva identidade global de outra empresa",
+    () => {},
+  );
+  await assert.rejects(
+    admin.query("update connections set status='open' where id=$1", [
+      pendingId,
+    ]),
+  );
+  ok(
+    "cadastro pendente não pode ser ativado sem validar a identidade",
+    () => {},
+  );
+  await assert.rejects(
+    admin.query(
+      "update connections set pending_phone_number_id=null,phone_number_id='99999999999999999999',status='open' where id=$1",
+      [pendingId],
+    ),
+  );
+  ok("identidade validada continua única entre empresas", () => {});
+  await admin.query("delete from connections where id=any($1::uuid[])", [
+    [pendingId, verifiedId],
+  ]);
   await admin.query(
     readFileSync(
       new URL("../supabase/tests/operations.sql", import.meta.url),

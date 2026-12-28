@@ -447,8 +447,18 @@ export default function App() {
                 path="/campanhas/nova"
                 element={<CampaignWizard org={org} />}
               />
-              <Route path="/numeros" element={<Connections org={org} />} />
-              <Route path="/integracoes" element={<Connections org={org} />} />
+              <Route
+                path="/numeros"
+                element={
+                  <Connections org={org} onOrganizationCreated={loadOrgs} />
+                }
+              />
+              <Route
+                path="/integracoes"
+                element={
+                  <Connections org={org} onOrganizationCreated={loadOrgs} />
+                }
+              />
               <Route path="/templates" element={<Templates org={org} />} />
               <Route
                 path="/configuracoes"
