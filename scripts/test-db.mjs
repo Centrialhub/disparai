@@ -656,6 +656,16 @@ try {
     "autorizações em lote: confirmação, lista completa, descadastros, atomicidade, repetição e isolamento",
     () => {},
   );
+  await admin.query(
+    readFileSync(
+      new URL("../supabase/tests/campaign_contacts.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  ok(
+    "número em rascunho: telefone sem nome, repetição, autorização explícita, descadastro e bloqueio após ativação",
+    () => {},
+  );
   const mergeOrg = randomUUID(),
     mergeList = randomUUID(),
     mergeRequest = randomUUID();

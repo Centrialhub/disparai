@@ -6,7 +6,7 @@ A versão anterior tinha cinco rotas ilustrativas e salvava campanhas apenas com
 
 ## Inventário e método
 
-O inventário está em [audit/controls.json](audit/controls.json) e pode ser regenerado com `npm run audit:controls`. A análise percorre elementos Button/button, formulários e links nos componentes TSX, registrando arquivo, linha, ação, destino e condição de bloqueio. O inventário contém 162 elementos estruturais: inclui controles reutilizados e botões renderizados por linha; não representa 162 cenários externos homologados.
+O inventário está em [audit/controls.json](audit/controls.json) e pode ser regenerado com `npm run audit:controls`. A análise percorre elementos Button/button, formulários e links nos componentes TSX, registrando arquivo, linha, ação, destino e condição de bloqueio. O inventário contém 168 elementos estruturais: inclui controles reutilizados e botões renderizados por linha; não representa 168 cenários externos homologados.
 
 Os controles foram examinados no código, suas rotas foram visitadas com Playwright e os fluxos críticos foram exercitados com API simulada. Regras de acesso, persistência, concorrência e idempotência foram verificadas separadamente em PostgreSQL real. A verificação remota usa transações com ROLLBACK; os dados e usuários de teste não permanecem no projeto.
 
@@ -62,11 +62,11 @@ npm run test:e2e
 npm run audit:controls
 ```
 
-A suíte cobre 50 testes Vitest, 21 testes de orquestração, 34 testes Deno (incluindo os parsers), 53 verificações agrupadas de PostgreSQL e 36 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
+A suíte cobre 50 testes Vitest, 21 testes de orquestração, 34 testes Deno (incluindo os parsers), 54 verificações agrupadas de PostgreSQL e 38 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
 
 Os testes Playwright verificam todas as rotas, cadastro/empresa/contato, importação CSV e XLSX, persistência por recarga de agentes e conhecimento, transferência humana, observações, campanha sem disparo, CRUD de automações, bloqueio de atendente e responsividade dos novos módulos a 390 px. O build sem variáveis de publicação também é testado, incluindo falha de configuração e nova tentativa.
 
-A instalação remota usa migrations incrementais `202612280003` a `202612280021`, com histórico registrado. O agendador usa pg_cron + extensão HTTP síncrona e token exclusivo no Supabase Vault, sem chave de serviço em SQL versionado. `scripts/verify-operations.mjs` verifica metadados, permissões internas, funções, Cron, transações com ROLLBACK e saúde do worker **sem solicitar processamento**.
+A instalação remota usa migrations incrementais `202612280003` a `202612280022`, com histórico registrado. O agendador usa pg_cron + extensão HTTP síncrona e token exclusivo no Supabase Vault, sem chave de serviço em SQL versionado. `scripts/verify-operations.mjs` verifica metadados, permissões internas, funções, Cron, transações com ROLLBACK e saúde do worker **sem solicitar processamento**.
 
 ## Bloqueios antes da homologação de envios
 
@@ -91,3 +91,7 @@ O aviso permanente de envio foi removido da listagem: campanhas liberadas não e
 A importação e a atualização de planilhas oferecem a opção desmarcada “Estes leads já autorizaram receber mensagens pelo WhatsApp”, com origem e referência obrigatórias. Importação e confirmação são uma única transação: falha na autorização não deixa uma lista parcialmente importada. Nas atualizações, somente os contatos do arquivo recebem o registro.
 
 Listas antigas possuem “Confirmar autorizações da lista” em Contatos e no assistente da campanha. Essa ação cobre a base inteira, mesmo quando a busca ou a paginação mostra apenas parte dos leads. O banco valida empresa e perfil de administrador/supervisor, registra usuário, data, origem e referência, reutiliza autorizações existentes e exclui descadastros e revogações. Repetições da mesma solicitação não duplicam autorizações. O resultado informa quantos registros foram criados, quantos já existiam e quantos foram excluídos. Nenhum envio ou ativação de campanha é executado por esse fluxo.
+
+### Número manual em campanha salva
+
+Rascunhos oferecem “Adicionar número à campanha” nos detalhes e em Contatos → Campanhas → Abrir leads. O telefone com DDD é suficiente; nome e e-mail são opcionais. O contato e o destinatário são salvos em uma transação, com verificação de empresa e perfil, limite de 5.000 destinatários e solicitação idempotente. Telefones existentes reutilizam o cadastro sem sobrescrever dados compartilhados. A confirmação de autorização prévia é opcional e auditada; descadastros e revogações não são removidos. Campanhas já ativadas não recebem novos destinatários por esse fluxo. Nenhuma fila ou envio é criado ao adicionar o número.

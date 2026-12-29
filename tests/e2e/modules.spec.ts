@@ -405,6 +405,43 @@ async function backend(
           );
           return route.fulfill({ json: id });
         }
+        if (name === "add_campaign_contact") {
+          const campaign = tables.campaigns.find((c) => c.id === body.campaign);
+          if (campaign?.status !== "draft")
+            return route.fulfill({
+              status: 400,
+              json: { message: "Somente rascunhos aceitam números" },
+            });
+          const entry = body.entry as RecordData;
+          let c = tables.contacts.find((c) => c.phone === entry.phone);
+          if (!c) {
+            c = row({ ...entry, name: entry.name || entry.phone });
+            tables.contacts.push(c);
+          }
+          tables.campaign_recipients ??= [];
+          const added = !tables.campaign_recipients.some(
+            (r) => r.campaign_id === body.campaign && r.contact_id === c.id,
+          );
+          if (added)
+            tables.campaign_recipients.push(
+              row({
+                campaign_id: body.campaign,
+                contact_id: c.id,
+                status: "pending",
+              }),
+            );
+          return route.fulfill({
+            json: {
+              campaign_id: body.campaign,
+              contact_id: c.id,
+              added,
+              authorized: tables.contact_consents.some(
+                (cc) => cc.contact_id === c.id && !cc.revoked_at,
+              ),
+              consent_status: "not_provided",
+            },
+          });
+        }
         if (name === "confirm_list_consent")
           return route.fulfill({
             json: applyListConsent(body, String(body.list_id)),
@@ -1916,4 +1953,101 @@ test("lista existente confirma toda a base além da página e busca sem reativar
   expect(
     calls.some((c) => ["campaign.submit", "campaign.prepare"].includes(c.name)),
   ).toBe(false);
+});
+
+test("campanha salva recebe número manual sem nome, persiste e não duplica nem ativa envio", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  const id = crypto.randomUUID();
+  tables.campaigns = [
+    {
+      id,
+      organization_id: org,
+      name: "Campanha manual",
+      status: "draft",
+      created_at: new Date().toISOString(),
+    },
+  ];
+  tables.campaign_recipients = [];
+  await page.goto(`/contatos?view=campaigns&audience=${id}`);
+  await page
+    .getByRole("button", { name: "Adicionar número à campanha", exact: true })
+    .click();
+  let dialog = page.getByRole("dialog", {
+    name: "Adicionar número à campanha",
+  });
+  await dialog.getByLabel("Telefone com DDD").fill("(11) 98888-7766");
+  await dialog
+    .getByRole("button", { name: "Adicionar à campanha", exact: true })
+    .click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "Número adicionado ao rascunho.",
+  );
+  await dialog.getByRole("button", { name: "Concluir" }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("row").filter({ hasText: "+5511988887766" }),
+  ).toHaveCount(1);
+  expect(tables.campaign_recipients).toHaveLength(1);
+  expect(tables.campaigns[0].status).toBe("draft");
+  await page
+    .getByRole("button", { name: "Adicionar número à campanha", exact: true })
+    .click();
+  dialog = page.getByRole("dialog", { name: "Adicionar número à campanha" });
+  await dialog.getByLabel("Telefone com DDD").fill("11988887766");
+  await dialog
+    .getByRole("button", { name: "Adicionar à campanha", exact: true })
+    .click();
+  await expect(dialog.getByRole("status")).toContainText(
+    "já estava na campanha",
+  );
+  expect(tables.campaign_recipients).toHaveLength(1);
+  expect(
+    calls.some((c) => ["campaign.submit", "campaign.prepare"].includes(c.name)),
+  ).toBe(false);
+  await dialog.getByRole("button", { name: "Concluir" }).click();
+  await page.goto("/campanhas");
+  await page.getByRole("button", { name: "Detalhes", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Adicionar número à campanha", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Adicionar número à campanha" }),
+  ).toBeVisible();
+});
+
+test("campanha concluída informa por que não aceita número novo e atendente não altera rascunho", async ({
+  page,
+}) => {
+  const { tables } = await backend(page, "attendant");
+  const id = crypto.randomUUID();
+  tables.campaigns = [
+    {
+      id,
+      organization_id: org,
+      name: "Finalizada",
+      status: "completed",
+      created_at: new Date().toISOString(),
+    },
+  ];
+  tables.campaign_recipients = [];
+  await page.goto(`/contatos?view=campaigns&audience=${id}`);
+  await expect(
+    page.getByText(/Campanhas já ativadas preservam seus destinatários/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Adicionar número à campanha",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  tables.campaigns[0].status = "draft";
+  await page.reload();
+  await expect(
+    page.getByRole("button", {
+      name: "Adicionar número à campanha",
+      exact: true,
+    }),
+  ).toBeDisabled();
 });

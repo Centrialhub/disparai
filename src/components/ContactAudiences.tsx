@@ -1,3 +1,4 @@
+import { CampaignContactForm } from "./CampaignContactForm";
 import { ListConsentDialog } from "./ListConsentDialog";
 import { ImportContacts } from "./ImportContacts";
 import { ListContactForm } from "./ListContactForm";
@@ -32,6 +33,7 @@ export function ContactAudiences({
     [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [campaignContactOpen, setCampaignContactOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false),
     [manualOpen, setManualOpen] = useState(false),
     [editing, setEditing] = useState<Row | null>(null);
@@ -85,6 +87,25 @@ export function ContactAudiences({
   const current = bases.find((b) => b.id === audience);
   return (
     <section className="panel mt contact-audiences">
+      {kind === "campaigns" &&
+        audience &&
+        current?.status === "draft" &&
+        campaignContactOpen && (
+          <CampaignContactForm
+            key={audience}
+            org={org}
+            campaignId={audience}
+            campaignName={String(current.name)}
+            onClose={() => setCampaignContactOpen(false)}
+            onSaved={async () => {
+              setSearch("");
+              setPage(0);
+              setRetry((v) => v + 1);
+              await onConsentsChanged();
+            }}
+          />
+        )}
+
       {kind === "lists" && audience && (
         <>
           {consentOpen && (
@@ -195,6 +216,15 @@ export function ContactAudiences({
               </Button>
             </>
           )}
+          {kind === "campaigns" && audience && current?.status === "draft" && (
+            <Button
+              variant="outline"
+              disabled={loading || !canEditList}
+              onClick={() => setCampaignContactOpen(true)}
+            >
+              Adicionar número à campanha
+            </Button>
+          )}
           {kind === "lists" && audience && (
             <>
               <Button
@@ -228,6 +258,15 @@ export function ContactAudiences({
           </Button>
         </div>
       </div>
+      {kind === "campaigns" &&
+        audience &&
+        current &&
+        current.status !== "draft" && (
+          <p className="notice">
+            Campanhas já ativadas preservam seus destinatários. A inclusão de
+            números está disponível nos rascunhos.
+          </p>
+        )}
       {error && (
         <p className="notice error" role="alert">
           {error}

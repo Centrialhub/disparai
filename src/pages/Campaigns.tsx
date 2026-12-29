@@ -1,3 +1,4 @@
+import { CampaignContactForm } from "../components/CampaignContactForm";
 import { ListConsentDialog } from "../components/ListConsentDialog";
 import { ListContactForm } from "../components/ListContactForm";
 import { ImportContacts } from "../components/ImportContacts";
@@ -476,11 +477,15 @@ function CampaignDetail({
   campaign: Row;
   onSaved: () => Promise<void>;
 }) {
-  const { rows } = useRows("campaign_recipients", org);
+  const { rows, refresh: refreshRecipients } = useRows(
+    "campaign_recipients",
+    org,
+  );
   const { rows: jobs } = useRows("message_queue", org);
   const { rows: agents } = useRows("ai_agents", org);
   const manage = useManager(org);
   const [busy, setBusy] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const recipients = rows.filter((r) => r.campaign_id === campaign.id);
   const queue = jobs.filter((j) => j.campaign_id === campaign.id);
   const deliveryErrors = [
@@ -492,6 +497,26 @@ function CampaignDetail({
   ];
   return (
     <>
+      {campaign.status === "draft" && (
+        <>
+          <Button
+            variant="outline"
+            disabled={!manage}
+            onClick={() => setContactOpen(true)}
+          >
+            Adicionar número à campanha
+          </Button>
+          {contactOpen && (
+            <CampaignContactForm
+              org={org}
+              campaignId={campaign.id}
+              campaignName={String(campaign.name)}
+              onClose={() => setContactOpen(false)}
+              onSaved={refreshRecipients}
+            />
+          )}
+        </>
+      )}
       <div className="import-counts">
         {[
           "pending",
