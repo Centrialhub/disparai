@@ -2723,3 +2723,18 @@ tbody tr:hover {
 .contact-audiences h3 {
   overflow-wrap: anywhere;
 }
+
+.import-fields {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.import-issues {
+  margin: 12px 0;
+  font-size: 12px;
+}
+.import-issues summary {
+  cursor: pointer;
+  color: var(--muted);
+}

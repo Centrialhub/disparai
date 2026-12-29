@@ -1028,3 +1028,87 @@ test("campanha importa sua base, reutiliza contatos e organiza leads por campanh
     fullPage: true,
   });
 });
+
+test("importação XLSX grava lista, e-mail e campos personalizados e persiste após recarregar", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  await page.goto("/contatos");
+  await page
+    .getByRole("button", { name: "Importar contatos", exact: true })
+    .click();
+  await page
+    .getByLabel("Selecionar planilha")
+    .setInputFiles("tests/fixtures/contatos.xlsx");
+  await page.getByLabel("Nome da lista importada").fill("Base Excel completa");
+  await page
+    .getByLabel("Importar demais colunas como campos personalizados")
+    .check();
+  await page
+    .getByRole("button", { name: "Importar contatos válidos", exact: true })
+    .click();
+  await expect(
+    page.getByText("Contato importado", { exact: true }),
+  ).toBeVisible();
+  expect(
+    calls.find((c) => c.name === "import_contact_list")?.body.entries,
+  ).toEqual([
+    {
+      name: "Contato importado",
+      phone: "+5511987654321",
+      email: "teste@example.com",
+      custom_fields: { setor: "Comercial" },
+    },
+  ]);
+  expect(tables.contact_lists).toHaveLength(1);
+  expect(tables.contact_list_members).toHaveLength(1);
+  await page.reload();
+  await expect(
+    page.getByText("Contato importado", { exact: true }),
+  ).toBeVisible();
+  expect(
+    calls.some(
+      (c) => c.name === "campaign.prepare" || c.name === "enqueue_reply",
+    ),
+  ).toBe(false);
+});
+
+test("importador explica cabeçalho inválido e recupera com lista de celulares sem nomes", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  await page.goto("/contatos");
+  await page
+    .getByRole("button", { name: "Importar contatos", exact: true })
+    .click();
+  await page.getByLabel("Selecionar planilha").setInputFiles({
+    name: "duplicado.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Nome;Nome\nAna;Bia"),
+  });
+  await expect(page.getByRole("alert")).toContainText("nomes únicos");
+  expect(calls.some((c) => c.name === "import_contact_list")).toBe(false);
+  await page.getByLabel("Selecionar planilha").setInputFiles({
+    name: "celulares.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("11999999999\n11988887777"),
+  });
+  await expect(page.getByLabel("Coluna de nome", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(
+    page.getByLabel("Coluna de telefone", { exact: true }),
+  ).toHaveValue("Telefone");
+  await expect(page.getByText("2 válidos", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Importar contatos válidos", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "celulares", exact: true }),
+  ).toBeVisible();
+  expect(tables.contacts).toHaveLength(2);
+  expect(tables.contacts.find((c) => c.phone === "+5511988887777")?.name).toBe(
+    "+5511988887777",
+  );
+  expect(tables.contact_list_members).toHaveLength(2);
+});

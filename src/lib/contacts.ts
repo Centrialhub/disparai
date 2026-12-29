@@ -17,13 +17,19 @@ export function inspectImport(
   const seen = new Set(existing);
   return rows.map((row) => {
     const phone = normalizePhone(row[phoneKey] ?? "");
-    const duplicate = phone ? seen.has(phone) : false;
-    if (phone) seen.add(phone);
-    return {
-      name: (row[nameKey] ?? "").trim(),
-      phone,
-      duplicate,
-      valid: !!phone && !duplicate && !!row[nameKey]?.trim(),
-    };
+    const name = nameKey ? (row[nameKey] ?? "").trim() : (phone ?? "");
+    const duplicate = !!phone && seen.has(phone);
+    const reason = !phone
+      ? "Telefone inválido"
+      : !name
+        ? "Nome não preenchido"
+        : name.length > 200
+          ? "Nome com mais de 200 caracteres"
+          : duplicate
+            ? "Telefone repetido"
+            : "";
+    const valid = !reason;
+    if (valid && phone) seen.add(phone);
+    return { name, phone, duplicate, valid, reason };
   });
 }

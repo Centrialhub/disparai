@@ -262,7 +262,7 @@
   },
   {
     "file": "src/components/ImportContacts.tsx",
-    "line": 121,
+    "line": 116,
     "tag": "Button",
     "label": "Baixar planilha modelo",
     "action": "onClick",
@@ -271,11 +271,11 @@
   },
   {
     "file": "src/components/ImportContacts.tsx",
-    "line": 207,
+    "line": 227,
     "tag": "Button",
     "label": "",
     "action": "onClick",
-    "disabled": "{\n              busy ||\n              listName.trim().length < 3 ||\n              !checked.some((r) => r.valid)\n            }",
+    "disabled": "{\n                busy ||\n                (nameKey !== \"\" && nameKey === phoneKey) ||\n                listName.trim().length < 3 ||\n                !checked.some((r) => r.valid)\n              }",
     "target": ""
   },
   {

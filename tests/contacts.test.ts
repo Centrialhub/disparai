@@ -31,3 +31,31 @@ describe("normalização e revisão de importação", () => {
     expect(result[0]).not.toHaveProperty("consent");
   });
 });
+
+it("uma linha inválida não elimina um contato válido posterior com o mesmo telefone", () => {
+  const rows = inspectImport(
+    [
+      { nome: "", tel: "11999999999" },
+      { nome: "Ana", tel: "11999999999" },
+    ],
+    "nome",
+    "tel",
+  );
+  expect(rows[0].valid).toBe(false);
+  expect(rows[1].valid).toBe(true);
+  expect(rows[1].duplicate).toBe(false);
+});
+it("uma lista sem coluna de nome pode usar o próprio telefone como identificação", () => {
+  const [row] = inspectImport([{ telefone: "11999999999" }], "", "telefone");
+  expect(row.valid).toBe(true);
+  expect(row.name).toBe("+5511999999999");
+});
+it("nomes muito longos ficam inválidos antes de tentar gravar", () => {
+  expect(
+    inspectImport(
+      [{ nome: "a".repeat(201), tel: "11999999999" }],
+      "nome",
+      "tel",
+    )[0],
+  ).toMatchObject({ valid: false, reason: "Nome com mais de 200 caracteres" });
+});
