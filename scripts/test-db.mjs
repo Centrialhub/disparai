@@ -406,6 +406,75 @@ try {
   ok("exclusão preserva dados da outra empresa", () =>
     assert.equal(other.rowCount, 1),
   );
+  const receiptConversationInsert = await admin.query(
+    "insert into conversations(organization_id,contact_id,connection_id) values($1,$2,$3) on conflict(organization_id,contact_id,connection_id) do nothing returning id",
+    [ids.org2, ids.c2, ids.conn2],
+  );
+  const receiptConversation =
+    receiptConversationInsert.rows[0]?.id ??
+    (
+      await admin.query(
+        "select id from conversations where organization_id=$1 and contact_id=$2 and connection_id=$3",
+        [ids.org2, ids.c2, ids.conn2],
+      )
+    ).rows[0].id;
+  const receiptMessage = randomUUID(),
+    foreignReceiptMessage = randomUUID(),
+    receiptExternal = "wamid.test." + randomUUID(),
+    foreignExternal = "wamid.scope." + randomUUID();
+  const receiptEvent = randomUUID(),
+    foreignEvent = randomUUID();
+  await admin.query(
+    "insert into messages(id,organization_id,conversation_id,direction,sender_type,status) values($1,$3,$4,'outbound','human','pending'),($2,$3,$4,'outbound','human','pending')",
+    [receiptMessage, foreignReceiptMessage, ids.org2, receiptConversation],
+  );
+  await admin.query(
+    "insert into webhook_events(id,organization_id,provider,external_id,payload) values($1::uuid,$2::uuid,'meta',$1::uuid::text,$3::jsonb),($4::uuid,$5::uuid,'meta',$4::uuid::text,$6::jsonb)",
+    [
+      receiptEvent,
+      ids.org2,
+      JSON.stringify({
+        statuses: [{ id: receiptExternal, status: "delivered" }],
+      }),
+      foreignEvent,
+      ids.org1,
+      JSON.stringify({ statuses: [{ id: foreignExternal, status: "read" }] }),
+    ],
+  );
+  const delivered = await admin.query(
+    "update messages set external_id=$1,status='sent' where id=$2 returning status",
+    [receiptExternal, receiptMessage],
+  );
+  ok("retorno Meta antecipado prevalece sobre confirmação de envio", () =>
+    assert.equal(delivered.rows[0].status, "delivered"),
+  );
+  await admin.query("update messages set status='read' where id=$1", [
+    receiptMessage,
+  ]);
+  const monotonic = await admin.query(
+    "update messages set status='sent' where id=$1 returning status",
+    [receiptMessage],
+  );
+  ok("confirmação tardia não regride mensagem já lida", () =>
+    assert.equal(monotonic.rows[0].status, "read"),
+  );
+  const scoped = await admin.query(
+    "update messages set external_id=$1,status='sent' where id=$2 returning status",
+    [foreignExternal, foreignReceiptMessage],
+  );
+  ok("retorno de outra empresa não altera status da mensagem", () =>
+    assert.equal(scoped.rows[0].status, "sent"),
+  );
+  await admin.query("delete from messages where id=any($1::uuid[])", [
+    [receiptMessage, foreignReceiptMessage],
+  ]);
+  await admin.query("delete from webhook_events where id=any($1::uuid[])", [
+    [receiptEvent, foreignEvent],
+  ]);
+  if (receiptConversationInsert.rowCount)
+    await admin.query("delete from conversations where id=$1", [
+      receiptConversation,
+    ]);
   const pendingId = randomUUID(),
     verifiedId = randomUUID();
   await admin.query(

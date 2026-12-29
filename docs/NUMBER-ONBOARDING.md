@@ -17,3 +17,7 @@ Salvar um cadastro não registra o número na Meta, não comprova o webhook e n�
 ## Verificação
 
 Passaram lint, typecheck, build, 35 testes unitários, 27 testes Edge, 21 testes de configuração, 19 testes Playwright e 40 verificações em PostgreSQL 17 descartável. O fluxo de cadastro foi reexecutado em viewport de 390px, incluindo criação da empresa, abertura automática do formulário, persistência após recarregar e preservação dos dados quando falta credencial para validar. Os testes de banco verificam que um cadastro pendente não reserva o número de outra empresa nem pode contornar a identidade global validada. Nenhum teste de provedor realizou envios reais.
+
+## Retornos que chegam antes da confirmação do envio
+
+A migration `202612280013_delivery_receipts.sql` reconcilia retornos Meta já persistidos quando o identificador externo é associado à mensagem. Assim, uma confirmação de envio tardia preserva as situações entregue/lida já confirmadas pelo provedor. A consulta é limitada à mesma empresa e ao mesmo identificador de mensagem, com índice GIN para localizar os retornos. A correção não envia, reenvia ou ativa campanhas. A suíte PostgreSQL passou com 43 verificações, incluindo retorno antecipado, preservação de leitura e isolamento entre empresas.
