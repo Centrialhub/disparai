@@ -309,6 +309,51 @@ async function backend(
             },
           });
         }
+        if (name === "merge_contact_list") {
+          const id = body.list_id as string;
+          tables.contact_list_members ??= [];
+          let created = 0,
+            updated = 0,
+            added = 0;
+          for (const entry of body.entries as RecordData[]) {
+            let c = tables.contacts.find((c) => c.phone === entry.phone);
+            if (!c) {
+              c = row({ ...entry, source: "atualização de lista" });
+              tables.contacts.push(c);
+              created++;
+            } else if (body.update_existing) {
+              if (entry.name !== entry.phone && c.name !== entry.name) {
+                c.name = entry.name;
+                updated++;
+              }
+              if (entry.email) c.email = entry.email;
+              c.custom_fields = {
+                ...((c.custom_fields as RecordData) ?? {}),
+                ...((entry.custom_fields as RecordData) ?? {}),
+              };
+            }
+            if (
+              !tables.contact_list_members.some(
+                (m) => m.list_id === id && m.contact_id === c.id,
+              )
+            ) {
+              tables.contact_list_members.push(
+                row({ list_id: id, contact_id: c.id }),
+              );
+              added++;
+            }
+          }
+          return route.fulfill({
+            json: {
+              list_id: id,
+              created,
+              updated,
+              added,
+              total: tables.contact_list_members.filter((m) => m.list_id === id)
+                .length,
+            },
+          });
+        }
         if (name === "campaign_list_contacts") {
           const ids = (tables.contact_list_members ?? [])
             .filter((m) => m.list_id === body.list_id)
@@ -1188,6 +1233,148 @@ test("área de upload recebe planilha arrastada e salva a lista", async ({
     .click();
   await expect(page.getByText("Lead arrastado", { exact: true })).toBeVisible();
   expect(tables.contact_lists).toHaveLength(1);
+  expect(
+    calls.some(
+      (c) => c.name === "enqueue_reply" || c.name === "campaign.prepare",
+    ),
+  ).toBe(false);
+});
+
+test("lista recebe contato manual, edição de nome e atualização de planilha sem duplicar ou remarcar excluídos", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  const list = crypto.randomUUID(),
+    lead = crypto.randomUUID();
+  tables.contacts.push({
+    id: lead,
+    organization_id: org,
+    created_at: new Date().toISOString(),
+    name: "Lead antigo",
+    phone: "+5511888888888",
+    email: "preservado@example.com",
+  });
+  tables.contact_lists = [
+    {
+      id: list,
+      organization_id: org,
+      created_at: new Date().toISOString(),
+      name: "Base existente",
+    },
+  ];
+  tables.contact_list_members = [
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      list_id: list,
+      contact_id: contact,
+    },
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      list_id: list,
+      contact_id: lead,
+    },
+  ];
+  await page.goto("/campanhas/nova");
+  await page.getByLabel("Nome da campanha").fill("Campanha atualizada");
+  await page
+    .getByLabel("Base de leads da campanha", { exact: true })
+    .selectOption(list);
+  await expect(page.getByText("2 selecionados", { exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: /Contato autorizado/ }).uncheck();
+  await page
+    .getByRole("button", { name: "Adicionar contato à lista", exact: true })
+    .click();
+  await page.getByLabel("Nome do contato", { exact: true }).fill("Lead manual");
+  await page
+    .getByLabel("Telefone com DDD", { exact: true })
+    .fill("11977777777");
+  await page
+    .getByRole("button", { name: "Adicionar à lista", exact: true })
+    .click();
+  await expect(page.getByText("Lead manual", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 selecionados", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: /Contato autorizado/ }),
+  ).not.toBeChecked();
+  await page
+    .getByRole("button", { name: "Editar nome de Lead antigo", exact: true })
+    .click();
+  await page
+    .getByLabel("Nome do contato", { exact: true })
+    .fill("Nome corrigido");
+  await page
+    .getByRole("button", { name: "Salvar contato", exact: true })
+    .click();
+  await expect(page.getByText("Nome corrigido", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Importar atualização", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Colar dados da planilha", exact: true })
+    .click();
+  await page
+    .getByLabel("Dados copiados da planilha")
+    .fill(
+      "nome\ttelefone\temail\nNome da planilha\t11888888888\t\nLead novo da planilha\t11966666666\t",
+    );
+  await page
+    .getByRole("button", { name: "Carregar dados colados", exact: true })
+    .click();
+  await expect(
+    page.getByLabel(
+      "Atualizar nomes e dados preenchidos dos contatos existentes",
+    ),
+  ).not.toBeChecked();
+  await page
+    .getByLabel("Atualizar nomes e dados preenchidos dos contatos existentes")
+    .check();
+  await page
+    .getByRole("button", { name: "Aplicar atualização à lista", exact: true })
+    .click();
+  await expect(
+    page.getByText("Lead novo da planilha", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Nome da planilha", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("3 selecionados", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: /Contato autorizado/ }),
+  ).not.toBeChecked();
+  expect(tables.contact_lists).toHaveLength(1);
+  expect(tables.contacts).toHaveLength(4);
+  expect(tables.contact_list_members).toHaveLength(4);
+  expect(tables.contacts.find((c) => c.id === lead)?.email).toBe(
+    "preservado@example.com",
+  );
+  expect(tables.contact_consents).toHaveLength(1);
+  await page.goto(`/contatos?view=lists&audience=${list}`);
+  await expect(
+    page.getByText("Nome da planilha", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Adicionar contato à lista", exact: true })
+    .click();
+  await page
+    .getByLabel("Nome do contato", { exact: true })
+    .fill("Nome final manual");
+  await page
+    .getByLabel("Telefone com DDD", { exact: true })
+    .fill("11888888888");
+  await page
+    .getByRole("button", { name: "Adicionar à lista", exact: true })
+    .click();
+  await expect(
+    page.getByText("Nome final manual", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByText("Nome final manual", { exact: true }),
+  ).toBeVisible();
+  expect(tables.contacts).toHaveLength(4);
+  expect(tables.contact_list_members).toHaveLength(4);
   expect(
     calls.some(
       (c) => c.name === "enqueue_reply" || c.name === "campaign.prepare",

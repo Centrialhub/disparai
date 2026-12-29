@@ -26,6 +26,24 @@ select pg_temp.check_audience((public.audience_contacts('b1111111-1111-4111-8111
 select pg_temp.check_audience(jsonb_array_length(public.campaign_list_contacts('b1111111-1111-4111-8111-111111111111',current_setting('audience.list')::uuid))=2,'wizard gets scoped complete base');
 select pg_temp.check_audience((public.audience_contacts('b1111111-1111-4111-8111-111111111111','lists',current_setting('audience.list')::uuid,'Novo')->>'total')::int=1,'scoped lead search');
 select pg_temp.check_audience(jsonb_array_length(public.contact_audiences('b1111111-1111-4111-8111-111111111111','campaigns'))=1,'campaign index scoped');
+
+select set_config('list.update.entries','[{"name":"Nome corrigido","phone":"+5511888888888","email":"","custom_fields":{"canal":"feira"}},{"name":"Novo manual","phone":"+5511555555555"}]',true);
+select public.merge_contact_list('b1111111-1111-4111-8111-111111111111',current_setting('audience.list')::uuid,current_setting('list.update.entries')::jsonb,'f4444444-4444-4444-8444-444444444444',false,'atualizacao.csv');
+select pg_temp.check_audience((select count(*)=3 from public.contact_list_members where list_id=current_setting('audience.list')::uuid),'merge appends without removing original members');
+select pg_temp.check_audience((select name='Original preservado' from public.contacts where phone='+5511888888888'),'append mode preserves existing data');
+select public.merge_contact_list('b1111111-1111-4111-8111-111111111111',current_setting('audience.list')::uuid,current_setting('list.update.entries')::jsonb,'f5555555-5555-4555-8555-555555555555',true,'atualizacao.csv');
+select pg_temp.check_audience((select name='Nome corrigido' and email='original@example.com' and custom_fields->>'canal'='feira' from public.contacts where phone='+5511888888888'),'explicit update changes name, preserves blank email and merges custom fields');
+select pg_temp.check_audience((public.merge_contact_list('b1111111-1111-4111-8111-111111111111',current_setting('audience.list')::uuid,current_setting('list.update.entries')::jsonb,'f5555555-5555-4555-8555-555555555555',true,'atualizacao.csv')->>'repeated')::boolean,'merge retry is idempotent');
+select public.merge_contact_list('b1111111-1111-4111-8111-111111111111',current_setting('audience.list')::uuid,'[{"name":"+5511888888888","phone":"+5511888888888"}]','f6666666-6666-4666-8666-666666666666',true);
+select pg_temp.check_audience((select name='Nome corrigido' from public.contacts where phone='+5511888888888'),'nameless phone-only update cannot replace a real name');
+select pg_temp.check_audience((public.audience_contacts('b1111111-1111-4111-8111-111111111111','campaigns',current_setting('audience.campaign')::uuid)->>'total')::int=2,'saved campaign recipients unchanged by list append');
+select pg_temp.check_audience((select count(*)=0 from public.contact_consents),'merge creates no consent');
+do $$begin
+ begin perform public.merge_contact_list('b1111111-1111-4111-8111-111111111111',current_setting('audience.list')::uuid,'[{"name":"válido","phone":"+5511444444444"},{"name":"ruim","phone":"abc"}]','f7777777-7777-4777-8777-777777777777',true);raise exception 'invalid merge accepted';exception when raise_exception then if sqlerrm='invalid merge accepted' then raise;end if;end;
+ begin perform public.merge_contact_list('b1111111-1111-4111-8111-111111111111',current_setting('audience.list')::uuid,current_setting('list.update.entries')::jsonb,'f5555555-5555-4555-8555-555555555555',false,'different.csv');raise exception 'changed retry accepted';exception when raise_exception then if sqlerrm='changed retry accepted' then raise;end if;end;
+ begin perform 1 from private.list_merge_requests;raise exception 'private history exposed';exception when insufficient_privilege then null;end;
+end$$;
+select pg_temp.check_audience(not exists(select 1 from public.contacts where phone='+5511444444444'),'invalid merge rolled back fully');
 delete from public.contact_list_members where list_id=current_setting('audience.list')::uuid;
 select pg_temp.check_audience((public.audience_contacts('b1111111-1111-4111-8111-111111111111','campaigns',current_setting('audience.campaign')::uuid)->>'total')::int=2,'campaign recipients independent of later list edits');
 do $$begin begin perform public.save_campaign('b1111111-1111-4111-8111-111111111111','Base incompatível','c1111111-1111-4111-8111-111111111111','e1111111-1111-4111-8111-111111111111',array(select id from public.contacts where organization_id='b1111111-1111-4111-8111-111111111111'),'{}',null,null,current_setting('audience.list')::uuid);raise exception 'mismatched audience accepted';exception when raise_exception then if sqlerrm='mismatched audience accepted' then raise;end if;end;end$$;
@@ -39,6 +57,8 @@ do $$begin
  begin perform public.audience_contacts('b1111111-1111-4111-8111-111111111111','campaigns',current_setting('audience.campaign')::uuid);raise exception 'foreign base read';exception when raise_exception then if sqlerrm='foreign base read' then raise;end if;end;
  begin perform public.campaign_list_contacts('b2222222-2222-4222-8222-222222222222',current_setting('audience.list')::uuid);raise exception 'foreign list read';exception when raise_exception then if sqlerrm='foreign list read' then raise;end if;end;
 end$$;
+do $$begin begin perform public.merge_contact_list('b2222222-2222-4222-8222-222222222222',current_setting('audience.list')::uuid,current_setting('list.update.entries')::jsonb,'f8888888-8888-4888-8888-888888888888',true);raise exception 'foreign list merge';exception when raise_exception then if sqlerrm='foreign list merge' then raise;end if;end;end$$;
 select set_config('request.jwt.claim.sub','a3333333-3333-4333-8333-333333333333',true);
 do $$begin begin perform public.import_contact_list('b1111111-1111-4111-8111-111111111111','Atendente não importa',current_setting('audience.entries')::jsonb,'f3333333-3333-4333-8333-333333333333');raise exception 'attendant imported';exception when raise_exception then if sqlerrm='attendant imported' then raise;end if;end;end$$;
+do $$begin begin perform public.merge_contact_list('b1111111-1111-4111-8111-111111111111',current_setting('audience.list')::uuid,current_setting('list.update.entries')::jsonb,'f9999999-9999-4999-8999-999999999999',true);raise exception 'attendant merge';exception when raise_exception then if sqlerrm='attendant merge' then raise;end if;end;end$$;
 rollback;

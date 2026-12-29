@@ -1,9 +1,11 @@
+import { ImportContacts } from "./ImportContacts";
+import { ListContactForm } from "./ListContactForm";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, FolderOpen, Users, Download } from "lucide-react";
 import { Button } from "./ui/button";
 import { Empty, Loading, SearchBox, Badge } from "./common";
-import { callRpc } from "../lib/operations";
+import { callRpc, useManager } from "../lib/operations";
 import type { Row } from "../lib/data";
 import { date, downloadCsv } from "../lib/utils";
 export function ContactAudiences({
@@ -15,6 +17,7 @@ export function ContactAudiences({
   kind: "campaigns" | "lists";
   onManage: (row: Row) => void;
 }) {
+  const canEditList = useManager(org);
   const [params, setParams] = useSearchParams();
   const audience = params.get("audience");
   const [bases, setBases] = useState<Row[]>([]),
@@ -25,6 +28,9 @@ export function ContactAudiences({
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [mergeOpen, setMergeOpen] = useState(false),
+    [manualOpen, setManualOpen] = useState(false),
+    [editing, setEditing] = useState<Row | null>(null);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -75,6 +81,39 @@ export function ContactAudiences({
   const current = bases.find((b) => b.id === audience);
   return (
     <section className="panel mt contact-audiences">
+      {kind === "lists" && audience && (
+        <>
+          <ImportContacts
+            key={`merge:${audience}`}
+            open={mergeOpen}
+            onOpenChange={setMergeOpen}
+            org={org}
+            existing={rows.map((r) => String(r.phone))}
+            targetList={{
+              id: audience,
+              name: String(current?.name ?? "Lista selecionada"),
+            }}
+            onSaved={async () => {
+              setSearch("");
+              setPage(0);
+              setRetry((v) => v + 1);
+            }}
+          />
+          <ListContactForm
+            org={org}
+            listId={audience}
+            contact={editing}
+            open={manualOpen}
+            onOpenChange={setManualOpen}
+            onSaved={async () => {
+              setSearch("");
+              setPage(0);
+              setRetry((v) => v + 1);
+            }}
+          />
+        </>
+      )}
+
       <div className="table-toolbar">
         <div>
           {audience ? (
@@ -138,6 +177,27 @@ export function ContactAudiences({
               </Button>
             </>
           )}
+          {kind === "lists" && audience && (
+            <>
+              <Button
+                variant="outline"
+                disabled={loading || !current || !canEditList}
+                onClick={() => {
+                  setEditing(null);
+                  setManualOpen(true);
+                }}
+              >
+                Adicionar contato à lista
+              </Button>
+              <Button
+                variant="outline"
+                disabled={loading || !current || !canEditList}
+                onClick={() => setMergeOpen(true)}
+              >
+                Importar atualização
+              </Button>
+            </>
+          )}
           <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
             Atualizar
           </Button>
@@ -172,6 +232,19 @@ export function ContactAudiences({
                       <td>{String(r.phone)}</td>
                       <td>{String(r.email ?? "—")}</td>
                       <td>
+                        {kind === "lists" && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setEditing(r);
+                              setManualOpen(true);
+                            }}
+                            disabled={!canEditList}
+                            aria-label={`Editar nome de ${String(r.name)}`}
+                          >
+                            Editar nome
+                          </Button>
+                        )}
                         <Button variant="ghost" onClick={() => onManage(r)}>
                           Gerenciar contato
                         </Button>

@@ -6,7 +6,7 @@ A versão anterior tinha cinco rotas ilustrativas e salvava campanhas apenas com
 
 ## Inventário e método
 
-O inventário está em [audit/controls.json](audit/controls.json) e pode ser regenerado com `npm run audit:controls`. A análise percorre elementos Button/button, formulários e links nos componentes TSX, registrando arquivo, linha, ação, destino e condição de bloqueio. O inventário contém 142 elementos estruturais: inclui controles reutilizados e botões renderizados por linha; não representa 142 cenários externos homologados.
+O inventário está em [audit/controls.json](audit/controls.json) e pode ser regenerado com `npm run audit:controls`. A análise percorre elementos Button/button, formulários e links nos componentes TSX, registrando arquivo, linha, ação, destino e condição de bloqueio. O inventário contém 150 elementos estruturais: inclui controles reutilizados e botões renderizados por linha; não representa 150 cenários externos homologados.
 
 Os controles foram examinados no código, suas rotas foram visitadas com Playwright e os fluxos críticos foram exercitados com API simulada. Regras de acesso, persistência, concorrência e idempotência foram verificadas separadamente em PostgreSQL real. A verificação remota usa transações com ROLLBACK; os dados e usuários de teste não permanecem no projeto.
 
@@ -62,11 +62,11 @@ npm run test:e2e
 npm run audit:controls
 ```
 
-A suíte cobre 50 testes Vitest, 21 testes de orquestração, 32 testes Deno (incluindo os parsers), 50 verificações agrupadas de PostgreSQL e 28 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
+A suíte cobre 50 testes Vitest, 21 testes de orquestração, 32 testes Deno (incluindo os parsers), 51 verificações agrupadas de PostgreSQL e 29 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
 
 Os testes Playwright verificam todas as rotas, cadastro/empresa/contato, importação CSV e XLSX, persistência por recarga de agentes e conhecimento, transferência humana, observações, campanha sem disparo, CRUD de automações, bloqueio de atendente e responsividade dos novos módulos a 390 px. O build sem variáveis de publicação também é testado, incluindo falha de configuração e nova tentativa.
 
-A instalação remota usa migrations incrementais `202612280003` a `202612280017`, com histórico registrado. O agendador usa pg_cron + extensão HTTP síncrona e token exclusivo no Supabase Vault, sem chave de serviço em SQL versionado. `scripts/verify-operations.mjs` verifica metadados, permissões internas, funções, Cron, transações com ROLLBACK e saúde do worker **sem solicitar processamento**.
+A instalação remota usa migrations incrementais `202612280003` a `202612280018`, com histórico registrado. O agendador usa pg_cron + extensão HTTP síncrona e token exclusivo no Supabase Vault, sem chave de serviço em SQL versionado. `scripts/verify-operations.mjs` verifica metadados, permissões internas, funções, Cron, transações com ROLLBACK e saúde do worker **sem solicitar processamento**.
 
 ## Bloqueios antes da homologação de envios
 

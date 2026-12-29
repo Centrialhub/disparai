@@ -20,6 +20,7 @@ export function ImportContacts({
   existing,
   onSaved,
   initialName = "",
+  targetList,
 }: {
   open: boolean;
   onOpenChange: (b: boolean) => void;
@@ -27,6 +28,7 @@ export function ImportContacts({
   existing: string[];
   onSaved: (result: { list_id: string }) => Promise<void>;
   initialName?: string;
+  targetList?: { id: string; name: string };
 }) {
   const [listName, setListName] = useState("");
   const [filename, setFilename] = useState("");
@@ -43,6 +45,7 @@ export function ImportContacts({
   const [emailKey, setEmailKey] = useState("");
   const [customColumns, setCustomColumns] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [updateExisting, setUpdateExisting] = useState(false);
   const [importError, setImportError] = useState("");
   const [reading, setReading] = useState(false);
   const existingPhones = new Set(existing);
@@ -50,6 +53,7 @@ export function ImportContacts({
   async function load(file: File) {
     const request = ++fileRequest.current;
     setReading(true);
+    setUpdateExisting(false);
     setFilename(file.name);
     setRows([]);
     setColumns([]);
@@ -66,7 +70,11 @@ export function ImportContacts({
       if (request !== fileRequest.current) return;
       importId.current = crypto.randomUUID();
       setListName(
-        (initialName.trim() || file.name.replace(/\.(csv|xlsx)$/i, " "))
+        (
+          targetList?.name ||
+          initialName.trim() ||
+          file.name.replace(/\.(csv|xlsx)$/i, " ")
+        )
           .trim()
           .slice(0, 120),
       );
@@ -92,7 +100,7 @@ export function ImportContacts({
       onOpenChange={(value) => {
         if (!busy) onOpenChange(value);
       }}
-      title="Importar contatos"
+      title={targetList ? "Atualizar lista existente" : "Importar contatos"}
       description="CSV ou XLSX, até 5 MB e 5.000 linhas. O arquivo não concede consentimento."
     >
       {importError && (
@@ -196,7 +204,8 @@ export function ImportContacts({
           <>
             <Field label="Nome da lista importada">
               <input
-                value={listName}
+                value={targetList?.name ?? listName}
+                readOnly={!!targetList}
                 onChange={(e) => setListName(e.target.value)}
                 maxLength={120}
                 minLength={3}
@@ -206,6 +215,26 @@ export function ImportContacts({
               A lista fica salva separadamente em Contatos. Telefones já
               cadastrados serão reutilizados sem alterar seus dados.
             </p>
+            {targetList && (
+              <>
+                <p className="notice">
+                  Os novos telefones serão adicionados a esta lista. Nenhum lead
+                  será removido. Campanhas já salvas mantêm seus destinatários.
+                </p>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={updateExisting}
+                    onChange={(e) => setUpdateExisting(e.target.checked)}
+                  />
+                  Atualizar nomes e dados preenchidos dos contatos existentes
+                </label>
+                <p className="muted">
+                  Os cadastros são compartilhados entre listas da mesma empresa.
+                  Campos vazios não apagam informações existentes.
+                </p>
+              </>
+            )}
             <div className="form-grid">
               <Field label="Coluna de nome">
                 <select
@@ -297,7 +326,7 @@ export function ImportContacts({
               disabled={
                 busy ||
                 (nameKey !== "" && nameKey === phoneKey) ||
-                listName.trim().length < 3 ||
+                (!targetList && listName.trim().length < 3) ||
                 !checked.some((r) => r.valid)
               }
               onClick={async () => {
@@ -346,26 +375,37 @@ export function ImportContacts({
                         `Contato válido ${index + 1}: os campos personalizados excedem 32 KB.`,
                       );
                   }
-                  const result = await callRpc("import_contact_list", {
-                    org,
-                    list_name: listName.trim(),
-                    entries: valid.map(
-                      ({
-                        organization_id: _org,
-                        source: _source,
-                        ...entry
-                      }) => {
-                        void _org;
-                        void _source;
-                        return entry;
-                      },
-                    ),
-                    import_id: importId.current,
-                    filename,
-                  });
+                  const entries = valid.map(
+                    ({ organization_id: _org, source: _source, ...entry }) => {
+                      void _org;
+                      void _source;
+                      return entry;
+                    },
+                  );
+                  const result = await callRpc(
+                    targetList ? "merge_contact_list" : "import_contact_list",
+                    targetList
+                      ? {
+                          org,
+                          list_id: targetList.id,
+                          entries,
+                          request_id: importId.current,
+                          update_existing: updateExisting,
+                          filename,
+                        }
+                      : {
+                          org,
+                          list_name: listName.trim(),
+                          entries,
+                          import_id: importId.current,
+                          filename,
+                        },
+                  );
                   await onSaved(result);
                   toast.success(
-                    "Lista importada e salva. Nenhum consentimento foi presumido.",
+                    targetList
+                      ? `Lista atualizada: ${result.added ?? 0} adicionados e ${result.updated ?? 0} cadastros atualizados.`
+                      : "Lista importada e salva. Nenhum consentimento foi presumido.",
                   );
                   onOpenChange(false);
                   setRows([]);
@@ -382,7 +422,11 @@ export function ImportContacts({
                 }
               }}
             >
-              {busy ? "Importando..." : "Importar contatos válidos"}
+              {busy
+                ? "Importando..."
+                : targetList
+                  ? "Aplicar atualização à lista"
+                  : "Importar contatos válidos"}
             </Button>
           </>
         )}

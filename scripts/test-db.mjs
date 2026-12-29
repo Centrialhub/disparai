@@ -636,6 +636,57 @@ try {
     "operações: fila, agendamento, idempotência, IA pausada, conhecimento e relatórios",
     () => {},
   );
+  const mergeOrg = randomUUID(),
+    mergeList = randomUUID(),
+    mergeRequest = randomUUID();
+  await admin.query(
+    "insert into organizations(id,name) values($1,'Concorrência de atualização')",
+    [mergeOrg],
+  );
+  await admin.query(
+    "insert into organization_members(organization_id,user_id,role) values($1,$2,'admin')",
+    [mergeOrg, ids.u1],
+  );
+  await admin.query(
+    "insert into contact_lists(id,organization_id,name) values($1,$2,'Base concorrente')",
+    [mergeList, mergeOrg],
+  );
+  await Promise.all([login(a, ids.u1), login(b, ids.u1)]);
+  const mergeArgs = [
+    mergeOrg,
+    mergeList,
+    JSON.stringify([{ name: "Lead concorrente", phone: "+999123456789" }]),
+    mergeRequest,
+  ];
+  const merged = await Promise.all([
+    a.query(
+      "select merge_contact_list($1,$2,$3::jsonb,$4,true) result",
+      mergeArgs,
+    ),
+    b.query(
+      "select merge_contact_list($1,$2,$3::jsonb,$4,true) result",
+      mergeArgs,
+    ),
+  ]);
+  const mergeCount = await admin.query(
+    "select (select count(*) from contacts where organization_id=$1) contacts,(select count(*) from contact_list_members where organization_id=$1) members,(select count(*) from private.list_merge_requests where organization_id=$1) requests",
+    [mergeOrg],
+  );
+  ok(
+    "atualizações concorrentes da mesma solicitação não duplicam contato, membro ou histórico",
+    () => {
+      assert.equal(
+        merged.filter((r) => r.rows[0].result.repeated === true).length,
+        1,
+      );
+      assert.deepEqual(mergeCount.rows[0], {
+        contacts: "1",
+        members: "1",
+        requests: "1",
+      });
+    },
+  );
+  // The disposable database and all concurrency fixtures are removed in finally.
   console.log(
     `\n${count} verificações de PostgreSQL passaram; duas sessões independentes usadas nos testes de concorrência.`,
   );

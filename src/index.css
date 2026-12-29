@@ -2773,3 +2773,26 @@ tbody tr:hover {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+
+.list-edit-actions {
+  flex-wrap: wrap;
+}
+.recipient-list > .recipient-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.recipient-row > label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.recipient-row > label > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

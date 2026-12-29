@@ -1,3 +1,4 @@
+import { ListContactForm } from "../components/ListContactForm";
 import { ImportContacts } from "../components/ImportContacts";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -14,6 +15,7 @@ import {
   Trash2,
   Download,
   Upload,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../components/ui/button";
@@ -463,6 +465,7 @@ function CampaignDetail({
   );
 }
 export function CampaignWizard({ org }: { org: string | null }) {
+  const canEditList = useManager(org);
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -579,6 +582,9 @@ export function CampaignWizard({ org }: { org: string | null }) {
   );
   const [importOpen, setImportOpen] = useState(false);
   const [audienceId, setAudienceId] = useState("");
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [editContact, setEditContact] = useState<Row | null>(null);
   const [audienceContacts, setAudienceContacts] = useState<Row[]>([]);
   const [baseBusy, setBaseBusy] = useState(false);
   const audienceRequest = useRef(0);
@@ -590,11 +596,15 @@ export function CampaignWizard({ org }: { org: string | null }) {
     setBaseBusy(false);
   }, [org]);
   const contacts = audienceId ? audienceContacts : savedContacts;
-  async function loadAudience(id: string) {
+  async function loadAudience(id: string, preserve = false) {
+    const previousKnown = new Set(audienceContacts.map((c) => c.id));
+    const previousSelected = new Set(selected);
     const request = ++audienceRequest.current;
-    setSelected([]);
-    setAudienceId("");
-    setAudienceContacts([]);
+    if (!preserve) {
+      setSelected([]);
+      setAudienceId("");
+      setAudienceContacts([]);
+    }
     if (!id) {
       setBaseBusy(false);
       return;
@@ -608,7 +618,16 @@ export function CampaignWizard({ org }: { org: string | null }) {
       if (request !== audienceRequest.current) return;
       setAudienceContacts(rows ?? []);
       setAudienceId(id);
-      setSelected((rows ?? []).map((r: Row) => r.id));
+      setSelected(
+        (rows ?? [])
+          .filter(
+            (r: Row) =>
+              !preserve ||
+              previousSelected.has(r.id) ||
+              !previousKnown.has(r.id),
+          )
+          .map((r: Row) => r.id),
+      );
     } finally {
       if (request === audienceRequest.current) setBaseBusy(false);
     }
@@ -717,6 +736,39 @@ export function CampaignWizard({ org }: { org: string | null }) {
           await loadAudience(result.list_id);
         }}
       />
+      {audienceId && (
+        <>
+          <ImportContacts
+            key={`merge:${audienceId}`}
+            open={mergeOpen}
+            onOpenChange={setMergeOpen}
+            org={org}
+            existing={savedContacts.map((c) => String(c.phone))}
+            targetList={{
+              id: audienceId,
+              name: String(
+                lists.find((l) => l.id === audienceId)?.name ??
+                  "Lista selecionada",
+              ),
+            }}
+            onSaved={async () => {
+              await Promise.all([refreshContacts(), refreshLists()]);
+              await loadAudience(audienceId, true);
+            }}
+          />
+          <ListContactForm
+            org={org}
+            listId={audienceId}
+            contact={editContact}
+            open={manualOpen}
+            onOpenChange={setManualOpen}
+            onSaved={async () => {
+              await refreshContacts();
+              await loadAudience(audienceId, true);
+            }}
+          />
+        </>
+      )}
       <Link to="/campanhas" className="back-link">
         <ArrowLeft size={15} /> Voltar para campanhas
       </Link>
@@ -802,6 +854,29 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   não deve participar.
                 </p>
               )}
+              {audienceId && (
+                <div className="actions list-edit-actions mt">
+                  <Button
+                    variant="outline"
+                    disabled={baseBusy || !canEditList}
+                    onClick={() => {
+                      setEditContact(null);
+                      setManualOpen(true);
+                    }}
+                  >
+                    <Plus size={16} />
+                    Adicionar contato à lista
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={baseBusy || !canEditList}
+                    onClick={() => setMergeOpen(true)}
+                  >
+                    <Upload size={16} />
+                    Importar atualização
+                  </Button>
+                </div>
+              )}
               <div className="panel-head">
                 <h3>
                   {audienceId ? "Leads da base selecionada" : "Contatos salvos"}
@@ -813,23 +888,39 @@ export function CampaignWizard({ org }: { org: string | null }) {
               {contacts.length ? (
                 <div className="recipient-list">
                   {contacts.map((c) => (
-                    <label key={c.id}>
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(c.id)}
-                        onChange={(e) =>
-                          setSelected(
-                            e.target.checked
-                              ? [...selected, c.id]
-                              : selected.filter((id) => id !== c.id),
-                          )
-                        }
-                      />
-                      <span>
-                        <b>{String(c.name)}</b>
-                        <small>{String(c.phone)}</small>
-                      </span>
-                    </label>
+                    <div className="recipient-row" key={c.id}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(c.id)}
+                          onChange={(e) =>
+                            setSelected(
+                              e.target.checked
+                                ? [...selected, c.id]
+                                : selected.filter((id) => id !== c.id),
+                            )
+                          }
+                        />
+                        <span>
+                          <b>{String(c.name)}</b>
+                          <small>{String(c.phone)}</small>
+                        </span>
+                      </label>
+                      {audienceId && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={!canEditList || baseBusy}
+                          aria-label={`Editar nome de ${String(c.name)}`}
+                          onClick={() => {
+                            setEditContact(c);
+                            setManualOpen(true);
+                          }}
+                        >
+                          <Pencil size={15} />
+                        </Button>
+                      )}
+                    </div>
                   ))}
                 </div>
               ) : (
