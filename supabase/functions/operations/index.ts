@@ -67,6 +67,9 @@ export async function handler(request: Request) {
         },
         credential_management: "backend_only",
         outbound_enabled: env("OUTBOUND_ENABLED") === "true",
+        human_replies_enabled:
+          env("OUTBOUND_ENABLED") === "true" ||
+          env("HUMAN_REPLIES_ENABLED") === "true",
         graph_version_configured: !!env("META_GRAPH_VERSION") || !!metaApp,
         webhook_configured:
           !!metaApp || (!!env("META_APP_SECRET") && !!env("META_VERIFY_TOKEN")),

@@ -892,7 +892,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 186,
+    "line": 190,
     "tag": "Button",
     "label": "Atualizar",
     "action": "onClick",
@@ -901,7 +901,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 248,
+    "line": 252,
     "tag": "button",
     "label": "",
     "action": "onClick",
@@ -910,7 +910,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 303,
+    "line": 307,
     "tag": "Button",
     "label": "Assumir / pausar IA",
     "action": "onClick",
@@ -919,7 +919,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 311,
+    "line": 315,
     "tag": "Button",
     "label": "Devolver à IA",
     "action": "onClick",
@@ -928,7 +928,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 320,
+    "line": 324,
     "tag": "Button",
     "label": "Encerrar",
     "action": "onClick",
@@ -937,7 +937,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 360,
+    "line": 364,
     "tag": "form",
     "label": "",
     "action": "onSubmit",
@@ -946,7 +946,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 401,
+    "line": 419,
     "tag": "Button",
     "label": "Enviar resposta",
     "action": "submit",
@@ -955,7 +955,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 436,
+    "line": 454,
     "tag": "form",
     "label": "",
     "action": "onSubmit",
@@ -964,7 +964,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 496,
+    "line": 514,
     "tag": "Button",
     "label": "Salvar / transferir",
     "action": "submit",
@@ -973,7 +973,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 509,
+    "line": 527,
     "tag": "form",
     "label": "",
     "action": "onSubmit",
@@ -982,7 +982,7 @@
   },
   {
     "file": "src/pages/Inbox.tsx",
-    "line": 533,
+    "line": 551,
     "tag": "Button",
     "label": "Salvar observação",
     "action": "submit",

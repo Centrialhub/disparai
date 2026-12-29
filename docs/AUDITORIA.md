@@ -62,11 +62,11 @@ npm run test:e2e
 npm run audit:controls
 ```
 
-A suíte cobre 35 testes Vitest, 21 testes de orquestração, 31 testes Deno (incluindo os parsers), 49 verificações agrupadas de PostgreSQL e 21 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
+A suíte cobre 35 testes Vitest, 21 testes de orquestração, 32 testes Deno (incluindo os parsers), 49 verificações agrupadas de PostgreSQL e 22 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
 
 Os testes Playwright verificam todas as rotas, cadastro/empresa/contato, importação CSV e XLSX, persistência por recarga de agentes e conhecimento, transferência humana, observações, campanha sem disparo, CRUD de automações, bloqueio de atendente e responsividade dos novos módulos a 390 px. O build sem variáveis de publicação também é testado, incluindo falha de configuração e nova tentativa.
 
-A instalação remota usa migrations incrementais `202612280003` a `202612280015`, com histórico registrado. O agendador usa pg_cron + extensão HTTP síncrona e token exclusivo no Supabase Vault, sem chave de serviço em SQL versionado. `scripts/verify-operations.mjs` verifica metadados, permissões internas, funções, Cron, transações com ROLLBACK e saúde do worker **sem solicitar processamento**.
+A instalação remota usa migrations incrementais `202612280003` a `202612280016`, com histórico registrado. O agendador usa pg_cron + extensão HTTP síncrona e token exclusivo no Supabase Vault, sem chave de serviço em SQL versionado. `scripts/verify-operations.mjs` verifica metadados, permissões internas, funções, Cron, transações com ROLLBACK e saúde do worker **sem solicitar processamento**.
 
 ## Bloqueios antes da homologação de envios
 

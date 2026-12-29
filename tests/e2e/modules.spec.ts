@@ -6,7 +6,12 @@ const org = "11111111-1111-4111-8111-111111111111",
   template = "55555555-5555-4555-8555-555555555555",
   conversation = "66666666-6666-4666-8666-666666666666";
 type RecordData = Record<string, unknown>;
-async function backend(page: Page, role = "admin", empty = false) {
+async function backend(
+  page: Page,
+  role = "admin",
+  empty = false,
+  humanReplies = false,
+) {
   const userData = {
     id: user,
     email: "teste@example.com",
@@ -137,6 +142,7 @@ async function backend(page: Page, role = "admin", empty = false) {
                 read_only: true,
               },
               outbound_enabled: false,
+              human_replies_enabled: humanReplies,
               webhook_configured: false,
               graph_version_configured: false,
               openai_configured: false,
@@ -245,6 +251,21 @@ async function backend(page: Page, role = "admin", empty = false) {
             );
           }
           return route.fulfill({ json: null });
+        }
+        if (name === "enqueue_reply") {
+          const id = crypto.randomUUID();
+          tables.messages.push(
+            row({
+              id,
+              conversation_id: body.conversation,
+              direction: "outbound",
+              sender_type: "human",
+              type: "text",
+              status: "pending",
+              content: { text: body.text_body },
+            }),
+          );
+          return route.fulfill({ json: id });
         }
         if (name === "save_campaign") {
           tables.campaigns ??= [];
@@ -770,4 +791,36 @@ test("campanha mostra erro de faturamento retornado pela Meta sem permitir reenv
     page.getByRole("alert").filter({ hasText: "Meta 131042" }),
   ).toContainText("forma de pagamento");
   expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+});
+
+test("chat permite resposta manual com campanhas bloqueadas e impede envio fora de 24 horas", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page, "admin", false, true);
+  tables.conversations[0].control = "human";
+  tables.conversations[0].assigned_to = user;
+  await page.goto("/conversas");
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  const field = page.getByLabel("Resposta ao cliente");
+  await expect(field).toBeEnabled();
+  await field.fill("Resposta manual de teste");
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(field).toHaveValue("");
+  expect(calls.filter((c) => c.name === "enqueue_reply")).toHaveLength(1);
+  expect(calls.find((c) => c.name === "enqueue_reply")?.body).toMatchObject({
+    org,
+    conversation,
+    text_body: "Resposta manual de teste",
+    expected_version: 0,
+  });
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+  tables.conversations[0].last_customer_message_at = new Date(
+    Date.now() - 25 * 3600000,
+  ).toISOString();
+  await page.reload();
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  await expect(field).toBeDisabled();
+  await expect(page.getByText(/Janela de 24 horas encerrada/)).toBeVisible();
 });

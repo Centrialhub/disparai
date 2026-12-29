@@ -72,6 +72,7 @@ export function Inbox({ org }: { org: string | null }) {
   const contact = contacts.find((c) => c.id === current?.contact_id);
   useEffect(() => {
     let live = true;
+    setEnabled(false);
     if (supabase)
       void supabase.auth.getUser().then(({ data }) => {
         if (live) setUserId(data.user?.id ?? "");
@@ -79,7 +80,10 @@ export function Inbox({ org }: { org: string | null }) {
     if (org)
       void operations("readiness", { organization_id: org })
         .then((r) => {
-          if (live) setEnabled(r.outbound_enabled);
+          if (live)
+            setEnabled(
+              r.human_replies_enabled === true || r.outbound_enabled === true,
+            );
         })
         .catch(() => {});
     return () => {
@@ -196,7 +200,7 @@ export function Inbox({ org }: { org: string | null }) {
       {error && <p className="notice error">{error}</p>}
       {!enabled && (
         <p className="notice">
-          Envios bloqueados no backend durante a configuração. Histórico,
+          Respostas manuais aguardam liberação no backend. Histórico,
           observações e controle de atendimento continuam disponíveis.
         </p>
       )}
@@ -372,7 +376,9 @@ export function Inbox({ org }: { org: string | null }) {
                     });
                     setText("");
                     clientKey.current = crypto.randomUUID();
-                    toast.success("Resposta adicionada à fila oficial.");
+                    toast.success(
+                      "Resposta adicionada à fila oficial. Acompanhe o status na conversa.",
+                    );
                     await refresh();
                   } catch (e) {
                     notifyError(e);
@@ -392,6 +398,18 @@ export function Inbox({ org }: { org: string | null }) {
                     }
                   />
                 </Field>
+                {enabled && withinWindow && current.control === "human" && (
+                  <p className="muted">
+                    A fila de envio é verificada a cada minuto. O status da
+                    mensagem será atualizado após o retorno da Meta.
+                  </p>
+                )}
+                {current.control !== "human" && (
+                  <p className="notice">
+                    Clique em Assumir atendimento para pausar a IA e responder
+                    manualmente.
+                  </p>
+                )}
                 {!withinWindow && (
                   <p className="notice">
                     Janela de 24 horas encerrada. Inicie uma campanha com

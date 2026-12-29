@@ -46,6 +46,18 @@ set local role authenticated;select set_config('request.jwt.claim.sub','a0000000
 select public.enqueue_reply('b0000000-0000-4000-8000-000000000001',(select id from public.conversations),(select control_version from public.conversations),'Resposta humana','f0000000-0000-4000-8000-000000000001');
 select public.enqueue_reply('b0000000-0000-4000-8000-000000000001',(select id from public.conversations),(select control_version from public.conversations),'Resposta humana','f0000000-0000-4000-8000-000000000001');
 select pg_temp.assert_true((select count(*)=1 from public.outbound_jobs),'human send idempotency');
+reset role;
+insert into public.messages(id,organization_id,conversation_id,direction,sender_type,type,content) select 'f0000000-0000-4000-8000-000000000010',organization_id,id,'outbound','ai','text','{"text":"Resposta automática não autorizada"}' from public.conversations;
+insert into public.outbound_jobs(organization_id,conversation_id,message_id,control_version,sender_type,created_at) select organization_id,id,'f0000000-0000-4000-8000-000000000010',control_version,'ai',now()-interval '1 minute' from public.conversations;
+select public.claim_delivery('human_reply');
+select pg_temp.assert_true((select count(*)=1 from public.outbound_jobs where sender_type='human' and status='leased'),'manual worker claims human reply');
+select pg_temp.assert_true((select count(*)=1 from public.outbound_jobs where sender_type='ai' and status='pending'),'manual worker leaves earlier AI reply untouched');
+select pg_temp.assert_true((select public.delivery_ready('reply',id,dispatch_token) from public.outbound_jobs where sender_type='human'),'human reply passes delivery guard');
+update public.conversations set last_customer_message_at=now()-interval '25 hours';
+select pg_temp.assert_true((select not public.delivery_ready('reply',id,dispatch_token) from public.outbound_jobs where sender_type='human'),'expired service window blocks manual reply');
+update public.conversations set last_customer_message_at=now();
+delete from public.messages where id='f0000000-0000-4000-8000-000000000010';
+set local role authenticated;
 select pg_temp.assert_true((public.report_summary('b0000000-0000-4000-8000-000000000001',now()-interval '1 day',now()+interval '1 day')->>'inbound')::int=1,'report exact inbound count');
 select set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000002',true);
 select pg_temp.assert_true((select count(*)=0 from public.ai_agents),'agent tenant isolation');

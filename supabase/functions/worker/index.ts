@@ -14,13 +14,17 @@ export async function handler(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`)
     return Response.json({ error: "Não autorizado" }, { status: 401 });
   const body = await request.json().catch(() => ({}));
+  const outboundEnabled = env("OUTBOUND_ENABLED") === "true";
+  const humanRepliesEnabled =
+    outboundEnabled || env("HUMAN_REPLIES_ENABLED") === "true";
   if (body?.mode === "health")
     return Response.json({
       healthy: true,
-      outbound_enabled: env("OUTBOUND_ENABLED") === "true",
+      outbound_enabled: outboundEnabled,
+      human_replies_enabled: humanRepliesEnabled,
     });
   // Fail closed during installation/audit. Never sends just because a function was deployed.
-  if (env("OUTBOUND_ENABLED") !== "true")
+  if (!outboundEnabled && !humanRepliesEnabled)
     return Response.json({
       blocked: true,
       reason: "OUTBOUND_ENABLED não autorizado",
@@ -31,10 +35,13 @@ export async function handler(request: Request) {
     return Response.json({ busy: true });
   let processed = 0;
   try {
-    for (const kind of ["reply", "campaign"])
+    for (const queueKind of outboundEnabled
+      ? ["reply", "campaign"]
+      : ["human_reply"])
       for (let i = 0; i < 2; i++) {
+        const kind = queueKind === "campaign" ? "campaign" : "reply";
         const job = await rpc(db, "claim_delivery_owned", {
-          kind,
+          kind: queueKind,
           token: leaseToken,
         });
         if (!job || job.skipped || job.blocked) break;
@@ -98,6 +105,7 @@ export async function handler(request: Request) {
         });
         processed++;
       }
+    if (!outboundEnabled) return Response.json({ processed });
     const conversation = await rpc(db, "claim_ai_owned", { token: leaseToken });
     if (conversation) {
       const { data: agent } = await db

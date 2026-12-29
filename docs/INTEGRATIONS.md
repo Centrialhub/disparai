@@ -41,3 +41,9 @@ A configuração publicada gera uma versão. Atendimento humano, falta de conhec
 Documentos ficam no Storage privado. O processador aceita PDF com texto, TXT e DOCX de até 5 MB e 200.000 caracteres extraídos. A indexação usa PostgreSQL FTS em português. PDF digitalizado precisa OCR externo e retorna falha explícita; o sistema não presume ter lido seu conteúdo.
 
 Consulte [AUDITORIA.md](AUDITORIA.md) para as limitações atuais e a distinção entre testes internos e homologação real.
+
+## Respostas manuais sem liberar campanhas
+
+`HUMAN_REPLIES_ENABLED=true` autoriza exclusivamente jobs `sender_type=human`, criados pelo RPC autenticado `enqueue_reply`. Com `OUTBOUND_ENABLED=false`, o worker usa o modo `human_reply`: não reserva campanhas, não consome respostas de IA já pendentes e não gera novas respostas de IA. O flag geral continua necessário para campanhas e automação por IA. Ambos desligados bloqueiam todo envio.
+
+O chat consulta essa prontidão no backend. Para responder, o contato precisa ter enviado mensagem nas últimas 24 horas e a conversa deve estar sob controle humano; um atendente deve assumir a conversa. O banco valida empresa, papel/atribuição, versão de controle, descadastro e idempotência. O worker revalida a reserva e a janela antes de enviar. A fila é verificada pelo Cron a cada minuto, com lote limitado; aceite na fila não é confirmação de entrega. O status é atualizado pelo webhook e pela atualização periódica do chat. O bloqueio de faturamento Meta em templates MARKETING continua separado desta liberação de respostas humanas.

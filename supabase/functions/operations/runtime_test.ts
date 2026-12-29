@@ -18,6 +18,7 @@ function context() {
     "ALLOWED_ORIGINS",
     "WORKER_SECRET",
     "OUTBOUND_ENABLED",
+    "HUMAN_REPLIES_ENABLED",
     "META_APP_SECRET",
     "META_VERIFY_TOKEN",
   ];
@@ -27,6 +28,7 @@ function context() {
   Deno.env.set("ALLOWED_ORIGINS", "https://disparai-iota.vercel.app");
   Deno.env.set("WORKER_SECRET", "worker-unit-placeholder");
   Deno.env.set("OUTBOUND_ENABLED", "false");
+  Deno.env.set("HUMAN_REPLIES_ENABLED", "false");
   Deno.env.set("META_APP_SECRET", "meta-unit-placeholder");
   Deno.env.set("META_VERIFY_TOKEN", "verify-unit-placeholder");
   const original = globalThis.fetch;
@@ -475,6 +477,56 @@ Deno.test(
           ? Deno.env.delete(n)
           : Deno.env.set(n, previous[i]!),
       );
+    }
+  },
+);
+
+Deno.test(
+  "worker: modo humano reserva somente respostas humanas e nunca campanhas ou IA",
+  async () => {
+    const c = context();
+    const calls: { name: string; body: Record<string, unknown> }[] = [];
+    try {
+      Deno.env.set("HUMAN_REPLIES_ENABLED", "true");
+      globalThis.fetch = async (input, init) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        const name = url.split("/").pop()!;
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        calls.push({ name, body });
+        if (name === "worker_acquire_token") return Response.json(true);
+        if (name === "claim_delivery_owned") {
+          assert(body.kind === "human_reply");
+          return Response.json(null);
+        }
+        if (name === "worker_release_token") return Response.json(null);
+        throw new Error("Unexpected call " + name);
+      };
+      const response = await worker(
+        new Request("https://example.test", {
+          method: "POST",
+          headers: { Authorization: "Bearer worker-unit-placeholder" },
+        }),
+      );
+      assert(response.status === 200);
+      assert((await response.json()).processed === 0);
+      assert(
+        calls.filter((c) => c.name === "claim_delivery_owned").length === 1,
+      );
+      assert(
+        !calls.some(
+          (c) =>
+            c.name === "claim_ai_owned" ||
+            c.body.kind === "campaign" ||
+            c.body.kind === "reply",
+        ),
+      );
+    } finally {
+      c.restore();
     }
   },
 );
