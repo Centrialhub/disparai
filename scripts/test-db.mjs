@@ -666,6 +666,16 @@ try {
     "número em rascunho: telefone sem nome, repetição, autorização explícita, descadastro e bloqueio após ativação",
     () => {},
   );
+  await admin.query(
+    readFileSync(
+      new URL("../supabase/tests/campaign_consent.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  ok(
+    "autorização da campanha: 1.005 destinatários, seleção parcial, declaração explícita, revogação, repetição e isolamento",
+    () => {},
+  );
   const mergeOrg = randomUUID(),
     mergeList = randomUUID(),
     mergeRequest = randomUUID();

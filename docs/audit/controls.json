@@ -126,6 +126,33 @@
     "target": "\"/configuracoes\""
   },
   {
+    "file": "src/components/CampaignConsentDialog.tsx",
+    "line": 63,
+    "tag": "Button",
+    "label": "Concluir",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/CampaignConsentDialog.tsx",
+    "line": 92,
+    "tag": "Button",
+    "label": "Cancelar",
+    "action": "onClick",
+    "disabled": "{busy}",
+    "target": ""
+  },
+  {
+    "file": "src/components/CampaignConsentDialog.tsx",
+    "line": 95,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{!confirmed || busy}",
+    "target": ""
+  },
+  {
     "file": "src/components/CampaignContactForm.tsx",
     "line": 65,
     "tag": "Button",
@@ -199,7 +226,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 160,
+    "line": 180,
     "tag": "Button",
     "label": "Voltar às",
     "action": "onClick",
@@ -208,7 +235,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 200,
+    "line": 220,
     "tag": "Button",
     "label": "Exportar página",
     "action": "onClick",
@@ -217,7 +244,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 220,
+    "line": 240,
     "tag": "Button",
     "label": "Adicionar número à campanha",
     "action": "onClick",
@@ -226,7 +253,16 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 230,
+    "line": 249,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{loading || !canEditList}",
+    "target": ""
+  },
+  {
+    "file": "src/components/ContactAudiences.tsx",
+    "line": 259,
     "tag": "Button",
     "label": "Adicionar contato à lista",
     "action": "onClick",
@@ -235,7 +271,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 240,
+    "line": 269,
     "tag": "Button",
     "label": "Importar atualização",
     "action": "onClick",
@@ -244,7 +280,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 247,
+    "line": 276,
     "tag": "Button",
     "label": "Confirmar autorizações da lista",
     "action": "onClick",
@@ -253,7 +289,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 256,
+    "line": 285,
     "tag": "Button",
     "label": "Atualizar",
     "action": "onClick",
@@ -262,7 +298,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 300,
+    "line": 329,
     "tag": "Button",
     "label": "{`Editar nome de ${String(r.name)}`}",
     "action": "onClick",
@@ -271,7 +307,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 312,
+    "line": 341,
     "tag": "Button",
     "label": "Gerenciar contato",
     "action": "onClick",
@@ -280,7 +316,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 322,
+    "line": 351,
     "tag": "Button",
     "label": "Anterior",
     "action": "onClick",
@@ -289,7 +325,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 332,
+    "line": 361,
     "tag": "Button",
     "label": "Próxima",
     "action": "onClick",
@@ -298,7 +334,7 @@
   },
   {
     "file": "src/components/ContactAudiences.tsx",
-    "line": 380,
+    "line": 409,
     "tag": "Button",
     "label": "Abrir leads de",
     "action": "onClick",
@@ -649,7 +685,16 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 220,
+    "line": 222,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{busy || !(manage || serverManage)}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 261,
     "tag": "Button",
     "label": "Voltar sem ativar",
     "action": "onClick",
@@ -658,7 +703,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 230,
+    "line": 271,
     "tag": "Button",
     "label": "",
     "action": "onClick",
@@ -667,7 +712,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 259,
+    "line": 300,
     "tag": "Button",
     "label": "",
     "action": "elemento filho",
@@ -676,7 +721,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 260,
+    "line": 301,
     "tag": "Link",
     "label": "Nova campanha",
     "action": "navegação",
@@ -685,7 +730,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 281,
+    "line": 322,
     "tag": "Button",
     "label": "Verificar novamente",
     "action": "onClick",
@@ -694,7 +739,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 304,
+    "line": 345,
     "tag": "Button",
     "label": "\"Exportar campanhas carregadas\"",
     "action": "onClick",
@@ -703,7 +748,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 361,
+    "line": 402,
     "tag": "Button",
     "label": "Detalhes",
     "action": "onClick",
@@ -712,7 +757,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 369,
+    "line": 410,
     "tag": "Button",
     "label": "Ativar envio",
     "action": "onClick",
@@ -721,7 +766,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 380,
+    "line": 421,
     "tag": "Button",
     "label": "\"Pausar\"",
     "action": "onClick",
@@ -730,7 +775,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 390,
+    "line": 431,
     "tag": "Button",
     "label": "\"Retomar fila\"",
     "action": "onClick",
@@ -739,7 +784,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 402,
+    "line": 443,
     "tag": "Button",
     "label": "\"Cancelar campanha\"",
     "action": "onClick",
@@ -748,7 +793,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 431,
+    "line": 472,
     "tag": "Button",
     "label": "",
     "action": "elemento filho",
@@ -757,7 +802,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 432,
+    "line": 473,
     "tag": "Link",
     "label": "Criar primeira campanha",
     "action": "navegação",
@@ -766,7 +811,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 502,
+    "line": 544,
     "tag": "Button",
     "label": "Adicionar número à campanha",
     "action": "onClick",
@@ -775,7 +820,16 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 537,
+    "line": 551,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 595,
     "tag": "Link",
     "label": "Ver leads desta campanha",
     "action": "navegação",
@@ -784,7 +838,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 556,
+    "line": 614,
     "tag": "Button",
     "label": "Exportar resultados",
     "action": "onClick",
@@ -793,7 +847,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 574,
+    "line": 632,
     "tag": "form",
     "label": "",
     "action": "onSubmit",
@@ -802,7 +856,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 645,
+    "line": 703,
     "tag": "Button",
     "label": "Salvar alterações",
     "action": "submit",
@@ -811,7 +865,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 651,
+    "line": 709,
     "tag": "Button",
     "label": "Excluir campanha",
     "action": "onClick",
@@ -820,7 +874,16 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1120,
+    "line": 1172,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{!canEditList || busy}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 1194,
     "tag": "Button",
     "label": "Voltar à revisão",
     "action": "onClick",
@@ -829,7 +892,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1127,
+    "line": 1201,
     "tag": "Button",
     "label": "",
     "action": "onClick",
@@ -838,7 +901,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1200,
+    "line": 1287,
     "tag": "Link",
     "label": "Voltar para campanhas",
     "action": "navegação",
@@ -847,7 +910,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1246,
+    "line": 1333,
     "tag": "Button",
     "label": "Importar lista para esta campanha",
     "action": "onClick",
@@ -856,7 +919,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1287,
+    "line": 1374,
     "tag": "Button",
     "label": "Adicionar contato à lista",
     "action": "onClick",
@@ -865,7 +928,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1298,
+    "line": 1385,
     "tag": "Button",
     "label": "Importar atualização",
     "action": "onClick",
@@ -874,7 +937,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1306,
+    "line": 1393,
     "tag": "Button",
     "label": "Confirmar autorizações da lista",
     "action": "onClick",
@@ -883,7 +946,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1319,
+    "line": 1406,
     "tag": "Link",
     "label": "Cadastrar ou importar",
     "action": "navegação",
@@ -892,7 +955,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1345,
+    "line": 1432,
     "tag": "Button",
     "label": "{`Editar nome de ${String(c.name)}`}",
     "action": "onClick",
@@ -901,7 +964,16 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1581,
+    "line": 1455,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{!canEditList || baseBusy}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Campaigns.tsx",
+    "line": 1677,
     "tag": "Button",
     "label": "Enviar agora",
     "action": "onClick",
@@ -910,7 +982,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1588,
+    "line": 1684,
     "tag": "Button",
     "label": "Agendar envio",
     "action": "onClick",
@@ -919,7 +991,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1596,
+    "line": 1692,
     "tag": "Button",
     "label": "",
     "action": "onClick",
@@ -928,7 +1000,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1630,
+    "line": 1726,
     "tag": "Button",
     "label": "Ver campanhas",
     "action": "onClick",
@@ -937,7 +1009,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1634,
+    "line": 1730,
     "tag": "Button",
     "label": "Ver leads da campanha",
     "action": "onClick",
@@ -946,7 +1018,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1651,
+    "line": 1747,
     "tag": "Button",
     "label": "Voltar",
     "action": "onClick",
@@ -955,7 +1027,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 1658,
+    "line": 1754,
     "tag": "Button",
     "label": "Continuar",
     "action": "onClick",

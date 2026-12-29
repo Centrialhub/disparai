@@ -1,3 +1,7 @@
+import {
+  CampaignConsentDialog,
+  campaignConsentLabel,
+} from "./CampaignConsentDialog";
 import { CampaignContactForm } from "./CampaignContactForm";
 import { ListConsentDialog } from "./ListConsentDialog";
 import { ImportContacts } from "./ImportContacts";
@@ -34,6 +38,7 @@ export function ContactAudiences({
   const [retry, setRetry] = useState(0);
   const [consentOpen, setConsentOpen] = useState(false);
   const [campaignContactOpen, setCampaignContactOpen] = useState(false);
+  const [campaignConsentOpen, setCampaignConsentOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false),
     [manualOpen, setManualOpen] = useState(false),
     [editing, setEditing] = useState<Row | null>(null);
@@ -106,6 +111,21 @@ export function ContactAudiences({
           />
         )}
 
+      {kind === "campaigns" &&
+        audience &&
+        current?.status === "draft" &&
+        campaignConsentOpen && (
+          <CampaignConsentDialog
+            org={org}
+            campaignId={audience}
+            name={String(current.name)}
+            onClose={() => setCampaignConsentOpen(false)}
+            onSaved={async () => {
+              await onConsentsChanged();
+              setRetry((v) => v + 1);
+            }}
+          />
+        )}
       {kind === "lists" && audience && (
         <>
           {consentOpen && (
@@ -223,6 +243,15 @@ export function ContactAudiences({
               onClick={() => setCampaignContactOpen(true)}
             >
               Adicionar número à campanha
+            </Button>
+          )}
+          {kind === "campaigns" && audience && current?.status === "draft" && (
+            <Button
+              variant="outline"
+              disabled={loading || !canEditList}
+              onClick={() => setCampaignConsentOpen(true)}
+            >
+              {campaignConsentLabel}
             </Button>
           )}
           {kind === "lists" && audience && (

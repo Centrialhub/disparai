@@ -1,0 +1,33 @@
+begin;
+create function pg_temp.check_campaign_consent(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'FAIL: %',label;end if;end$$;
+insert into auth.users(id) values('a3434343-3434-4343-8343-343434343434'),('a3535353-3535-4353-8353-353535353535');
+insert into public.organizations(id,name) values('b3434343-3434-4343-8343-343434343434','Campaign consent A'),('b3535353-3535-4353-8353-353535353535','Campaign consent B');
+insert into public.organization_members values('b3434343-3434-4343-8343-343434343434','a3434343-3434-4343-8343-343434343434','admin'),('b3434343-3434-4343-8343-343434343434','a3535353-3535-4353-8353-353535353535','attendant'),('b3535353-3535-4353-8353-353535353535','a3535353-3535-4353-8353-353535353535','admin');
+insert into public.campaigns(id,organization_id,name,status) values('c3434343-3434-4343-8343-343434343434','b3434343-3434-4343-8343-343434343434','Base completa','draft'),('c3535353-3535-4353-8353-353535353535','b3535353-3535-4353-8353-353535353535','Outra empresa','draft'),('c3636363-3636-4363-8363-363636363636','b3434343-3434-4343-8343-343434343434','Já concluída','completed');
+insert into public.contacts(organization_id,name,phone) select 'b3434343-3434-4343-8343-343434343434','Lead '||n,'+9993434'||lpad(n::text,5,'0') from generate_series(1,1005)n;
+insert into public.campaign_recipients(organization_id,campaign_id,contact_id) select organization_id,'c3434343-3434-4343-8343-343434343434',id from public.contacts where organization_id='b3434343-3434-4343-8343-343434343434';
+insert into public.contacts(id,organization_id,name,phone) values('d3434343-3434-4343-8343-343434343434','b3434343-3434-4343-8343-343434343434','Fora da campanha','+999343499999'),('d3535353-3535-4353-8353-353535353535','b3535353-3535-4353-8353-353535353535','Outra empresa','+999353599999');
+insert into public.contact_consents(organization_id,contact_id,source,evidence,granted_at,revoked_at) select organization_id,id,'Prévio','Autorização de WhatsApp',now()-interval '2 days',case when phone='+999343400003' then now()-interval '1 day' end from public.contacts where phone in ('+999343400001','+999343400003');
+insert into public.opt_outs(organization_id,contact_id,reason) select organization_id,id,'Descadastrado' from public.contacts where phone='+999343400002';
+set local role authenticated;select set_config('request.jwt.claim.sub','a3434343-3434-4343-8343-343434343434',true);
+do $$begin
+ begin perform public.confirm_campaign_consent('b3434343-3434-4343-8343-343434343434',gen_random_uuid(),false,'Campanha','Declaração do operador sobre autorização prévia','c3434343-3434-4343-8343-343434343434');raise exception 'unchecked declaration accepted';exception when raise_exception then if sqlerrm='unchecked declaration accepted' then raise;end if;end;
+ begin perform public.confirm_campaign_consent('b3434343-3434-4343-8343-343434343434',gen_random_uuid(),true,'Campanha','Declaração do operador sobre autorização prévia','c3535353-3535-4353-8353-353535353535');raise exception 'foreign campaign accepted';exception when raise_exception then if sqlerrm='foreign campaign accepted' then raise;end if;end;
+ begin perform public.confirm_campaign_consent('b3434343-3434-4343-8343-343434343434',gen_random_uuid(),true,'Campanha','Declaração do operador sobre autorização prévia','c3636363-3636-4363-8363-363636363636');raise exception 'completed campaign accepted';exception when raise_exception then if sqlerrm='completed campaign accepted' then raise;end if;end;
+ begin perform public.confirm_campaign_consent('b3434343-3434-4343-8343-343434343434',gen_random_uuid(),true,'Campanha','Declaração do operador sobre autorização prévia',null,array['d3434343-3434-4343-8343-343434343434'::uuid,'d3535353-3535-4353-8353-353535353535']);raise exception 'foreign selected contact accepted';exception when raise_exception then if sqlerrm='foreign selected contact accepted' then raise;end if;end;
+end$$;
+select pg_temp.check_campaign_consent((select count(*)=2 from public.contact_consents where organization_id='b3434343-3434-4343-8343-343434343434'),'failed requests create no authorization');
+select set_config('campaign_consent.result',public.confirm_campaign_consent('b3434343-3434-4343-8343-343434343434','e3434343-3434-4343-8343-343434343434',true,'Campanha completa','Declaração explícita do operador sobre autorização prévia','c3434343-3434-4343-8343-343434343434')::text,true);
+select pg_temp.check_campaign_consent(current_setting('campaign_consent.result')::jsonb @> '{"total":1005,"registered":1002,"already_authorized":1,"excluded":2}','all saved recipients beyond REST limit; optout and revoked excluded');
+select pg_temp.check_campaign_consent((public.confirm_campaign_consent('b3434343-3434-4343-8343-343434343434','e3434343-3434-4343-8343-343434343434',true,'Campanha completa','Declaração explícita do operador sobre autorização prévia','c3434343-3434-4343-8343-343434343434')->>'repeated')::boolean,'idempotent declaration');
+select pg_temp.check_campaign_consent((select count(*)=1 from public.audit_logs where action='consent.campaign.confirmed'),'single attributed batch audit');
+select pg_temp.check_campaign_consent(not exists(select 1 from public.contact_consents where contact_id='d3434343-3434-4343-8343-343434343434'),'unselected outside contact unchanged');
+select pg_temp.check_campaign_consent(public.confirm_campaign_consent('b3434343-3434-4343-8343-343434343434',gen_random_uuid(),true,'Seleção nova','Declaração explícita para destinatários selecionados',null,array['d3434343-3434-4343-8343-343434343434'::uuid,'d3434343-3434-4343-8343-343434343434']) @> '{"total":1,"registered":1,"excluded":0}','unsaved selection scoped and deduplicated');
+select pg_temp.check_campaign_consent((select count(*)=1003 from public.contact_consents where source in ('Campanha completa','Seleção nova') and recorded_by=auth.uid()),'all created records attributed');
+select set_config('request.jwt.claim.sub','a3535353-3535-4353-8353-353535353535',true);
+do $$begin
+ begin perform public.confirm_campaign_consent('b3434343-3434-4343-8343-343434343434',gen_random_uuid(),true,'Campanha','Declaração do operador sobre autorização prévia','c3434343-3434-4343-8343-343434343434');raise exception 'attendant accepted';exception when raise_exception then if sqlerrm='attendant accepted' then raise;end if;end;
+end$$;
+reset role;
+select pg_temp.check_campaign_consent((select status='draft' from public.campaigns where id='c3434343-3434-4343-8343-343434343434') and not exists(select 1 from public.message_queue where organization_id='b3434343-3434-4343-8343-343434343434'),'no activation or queue creation');
+rollback;

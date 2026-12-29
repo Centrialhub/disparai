@@ -405,6 +405,54 @@ async function backend(
           );
           return route.fulfill({ json: id });
         }
+        if (name === "confirm_campaign_consent") {
+          const ids = body.campaign
+            ? (tables.campaign_recipients ?? [])
+                .filter((r) => r.campaign_id === body.campaign)
+                .map((r) => r.contact_id)
+            : (body.contacts as string[]);
+          let registered = 0,
+            already_authorized = 0,
+            excluded = 0;
+          for (const c of tables.contacts.filter((c) => ids.includes(c.id))) {
+            if (
+              (tables.opt_outs ?? []).some((o) => o.contact_id === c.id) ||
+              tables.contact_consents.some(
+                (cc) => cc.contact_id === c.id && cc.revoked_at,
+              )
+            ) {
+              excluded++;
+              continue;
+            }
+            if (
+              tables.contact_consents.some(
+                (cc) => cc.contact_id === c.id && !cc.revoked_at,
+              )
+            ) {
+              already_authorized++;
+              continue;
+            }
+            tables.contact_consents.push(
+              row({
+                contact_id: c.id,
+                source: body.consent_source,
+                evidence: body.consent_evidence,
+                granted_at: new Date().toISOString(),
+                revoked_at: null,
+                recorded_by: user,
+              }),
+            );
+            registered++;
+          }
+          return route.fulfill({
+            json: {
+              registered,
+              already_authorized,
+              excluded,
+              total: ids.length,
+            },
+          });
+        }
         if (name === "add_campaign_contact") {
           const campaign = tables.campaigns.find((c) => c.id === body.campaign);
           if (campaign?.status !== "draft")
@@ -2050,4 +2098,128 @@ test("campanha concluída informa por que não aceita número novo e atendente n
       exact: true,
     }),
   ).toBeDisabled();
+});
+
+test("campanha confirma autorização de todos em lote sem sair da ativação e sem iniciar disparo", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page, "admin", false, false, true);
+  const id = crypto.randomUUID();
+  tables.contact_consents = [];
+  const other = crypto.randomUUID();
+  tables.contacts.push({
+    id: other,
+    organization_id: org,
+    name: "Fora da campanha",
+    phone: "+5511777777777",
+  });
+  tables.campaigns = [
+    {
+      id,
+      organization_id: org,
+      name: "Base confirmada em lote",
+      status: "draft",
+      created_at: new Date().toISOString(),
+    },
+  ];
+  tables.campaign_recipients = [
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      campaign_id: id,
+      contact_id: contact,
+      status: "pending",
+    },
+  ];
+  await page.goto("/campanhas");
+  await page.getByRole("button", { name: "Ativar envio", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Confirmar autorização de todos os destinatários",
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Confirmar autorizações da campanha",
+  });
+  await expect(
+    dialog.getByRole("button", { name: "Confirmar para todos", exact: true }),
+  ).toBeDisabled();
+  expect(calls.some((c) => c.name === "confirm_campaign_consent")).toBe(false);
+  await dialog
+    .getByLabel(
+      "Confirmo que todos estes destinatários já autorizaram receber mensagens pelo WhatsApp.",
+    )
+    .check();
+  await dialog
+    .getByRole("button", { name: "Confirmar para todos", exact: true })
+    .click();
+  await expect(dialog.getByRole("status")).toContainText(
+    "1 autorizações registradas",
+  );
+  await dialog.getByRole("button", { name: "Concluir", exact: true }).click();
+  const activation = page.getByRole("dialog", {
+    name: "Ativar campanha salva",
+  });
+  await expect(
+    activation.getByRole("button", {
+      name: "Confirmar ativação agora",
+      exact: true,
+    }),
+  ).toBeEnabled();
+  await activation
+    .getByRole("button", { name: "Voltar sem ativar", exact: true })
+    .click();
+  await page.reload();
+  expect(tables.contact_consents.filter((c) => !c.revoked_at)).toHaveLength(1);
+  expect(tables.contact_consents.some((c) => c.contact_id === other)).toBe(
+    false,
+  );
+  expect(
+    calls.some((c) => ["campaign.submit", "campaign.prepare"].includes(c.name)),
+  ).toBe(false);
+  expect(tables.campaigns[0].status).toBe("draft");
+});
+
+test("nova campanha confirma somente destinatários selecionados com uma declaração sem formulário individual", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  tables.contact_consents = [];
+  const outside = crypto.randomUUID();
+  tables.contacts.push({
+    id: outside,
+    organization_id: org,
+    name: "Não selecionado",
+    phone: "+5511666666666",
+  });
+  await page.goto("/campanhas/nova");
+  await page.getByLabel(/Contato autorizado/).check();
+  await page
+    .getByRole("button", {
+      name: "Confirmar autorização de todos os destinatários",
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Confirmar autorizações da campanha",
+  });
+  await dialog
+    .getByLabel(
+      "Confirmo que todos estes destinatários já autorizaram receber mensagens pelo WhatsApp.",
+    )
+    .check();
+  await dialog
+    .getByRole("button", { name: "Confirmar para todos", exact: true })
+    .click();
+  await dialog.getByRole("button", { name: "Concluir", exact: true }).click();
+  await expect(page.getByText("1 autorizados", { exact: true })).toBeVisible();
+  expect(tables.contact_consents).toHaveLength(1);
+  expect(tables.contact_consents[0].contact_id).toBe(contact);
+  expect(
+    calls.find((c) => c.name === "confirm_campaign_consent")?.body.contacts,
+  ).toEqual([contact]);
+  expect(
+    calls.some((c) => ["campaign.submit", "campaign.prepare"].includes(c.name)),
+  ).toBe(false);
 });

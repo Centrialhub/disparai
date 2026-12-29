@@ -1,3 +1,7 @@
+import {
+  CampaignConsentDialog,
+  campaignConsentLabel,
+} from "../components/CampaignConsentDialog";
 import { CampaignContactForm } from "../components/CampaignContactForm";
 import { ListConsentDialog } from "../components/ListConsentDialog";
 import { ListContactForm } from "../components/ListContactForm";
@@ -52,6 +56,10 @@ export function Campaigns({ org }: { org: string | null }) {
     return () => clearInterval(timer);
   }, []);
   const [detail, setDetail] = useState<Row | null>(null);
+  const [consentTarget, setConsentTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [activation, setActivation] = useState<{
     campaign_id: string;
@@ -158,6 +166,25 @@ export function Campaigns({ org }: { org: string | null }) {
   }
   return (
     <>
+      {consentTarget && (
+        <CampaignConsentDialog
+          org={org}
+          campaignId={consentTarget.id}
+          name={consentTarget.name}
+          onClose={() => setConsentTarget(null)}
+          onSaved={async () => {
+            await refresh();
+            if (activation?.campaign_id === consentTarget.id) {
+              const data = await operations("campaign.preview_existing", {
+                organization_id: org,
+                campaign_id: consentTarget.id,
+              });
+              setActivation(data);
+              setActivationError("");
+            }
+          }}
+        />
+      )}
       <Dialog
         open={!!activation}
         onOpenChange={(open) => {
@@ -186,10 +213,24 @@ export function Campaigns({ org }: { org: string | null }) {
             </p>
             {activation.authorized === 0 && (
               <p className="notice error" role="alert">
-                Nenhum contato possui autorização registrada. Registre o
-                consentimento em Contatos antes de ativar. O rascunho será
+                Nenhum contato possui autorização registrada. Use a confirmação
+                em lote abaixo se os leads já autorizaram. O rascunho será
                 preservado.
               </p>
+            )}
+            {activation.status === "draft" && (
+              <Button
+                variant="outline"
+                disabled={busy || !(manage || serverManage)}
+                onClick={() =>
+                  setConsentTarget({
+                    id: activation.campaign_id,
+                    name: activation.name,
+                  })
+                }
+              >
+                {campaignConsentLabel}
+              </Button>
             )}
             {activation.status !== "draft" && (
               <p className="notice">
@@ -486,6 +527,7 @@ function CampaignDetail({
   const manage = useManager(org);
   const [busy, setBusy] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [campaignConsentOpen, setCampaignConsentOpen] = useState(false);
   const recipients = rows.filter((r) => r.campaign_id === campaign.id);
   const queue = jobs.filter((j) => j.campaign_id === campaign.id);
   const deliveryErrors = [
@@ -506,6 +548,22 @@ function CampaignDetail({
           >
             Adicionar número à campanha
           </Button>
+          <Button
+            variant="outline"
+            disabled={!manage}
+            onClick={() => setCampaignConsentOpen(true)}
+          >
+            {campaignConsentLabel}
+          </Button>
+          {campaignConsentOpen && (
+            <CampaignConsentDialog
+              org={org}
+              campaignId={campaign.id}
+              name={String(campaign.name)}
+              onClose={() => setCampaignConsentOpen(false)}
+              onSaved={refreshRecipients}
+            />
+          )}
           {contactOpen && (
             <CampaignContactForm
               org={org}
@@ -845,6 +903,9 @@ export function CampaignWizard({ org }: { org: string | null }) {
   const [audienceId, setAudienceId] = useState("");
   const [mergeOpen, setMergeOpen] = useState(false);
   const [listConsentOpen, setListConsentOpen] = useState(false);
+  const [consentSelection, setConsentSelection] = useState<string[] | null>(
+    null,
+  );
   const [manualOpen, setManualOpen] = useState(false);
   const [editContact, setEditContact] = useState<Row | null>(null);
   const [audienceContacts, setAudienceContacts] = useState<Row[]>([]);
@@ -894,7 +955,10 @@ export function CampaignWizard({ org }: { org: string | null }) {
       if (request === audienceRequest.current) setBaseBusy(false);
     }
   }
-  const { rows: consents } = useRows("contact_consents", org);
+  const { rows: consents, refresh: refreshConsents } = useRows(
+    "contact_consents",
+    org,
+  );
   const { rows: lists, refresh: refreshLists } = useRows("contact_lists", org);
   const { rows: optOuts } = useRows("opt_outs", org);
   const { rows: connections } = useRows("connections", org);
@@ -1105,6 +1169,16 @@ export function CampaignWizard({ org }: { org: string | null }) {
                 )}
               </p>
             )}
+            <Button
+              variant="outline"
+              disabled={!canEditList || busy}
+              onClick={() => {
+                setConfirmation(null);
+                setConsentSelection([...selected]);
+              }}
+            >
+              {campaignConsentLabel}
+            </Button>
             {confirmation.summary.authorized === 0 && (
               <p className="notice error" role="alert">
                 Nenhum destinatário autorizado. Registre o consentimento dos
@@ -1138,6 +1212,19 @@ export function CampaignWizard({ org }: { org: string | null }) {
           </>
         )}
       </Dialog>
+      {consentSelection && (
+        <CampaignConsentDialog
+          org={org}
+          contacts={consentSelection}
+          name={name}
+          onClose={() => setConsentSelection(null)}
+          onSaved={async () => {
+            await refreshConsents();
+            if (audienceId) await loadAudience(audienceId, true);
+            setConfirmation(null);
+          }}
+        />
+      )}
       <ImportContacts
         key={org}
         open={importOpen}
@@ -1363,6 +1450,15 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   title="Sua base ainda está vazia"
                   description="Adicione ou importe contatos na área de Contatos."
                 />
+              )}
+              {!!selected.length && (
+                <Button
+                  variant="outline"
+                  disabled={!canEditList || baseBusy}
+                  onClick={() => setConsentSelection([...selected])}
+                >
+                  {campaignConsentLabel}
+                </Button>
               )}
               <div className="import-counts">
                 <Badge>{selected.length} selecionados</Badge>
