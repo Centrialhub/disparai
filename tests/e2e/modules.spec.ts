@@ -1112,3 +1112,85 @@ test("importador explica cabeçalho inválido e recupera com lista de celulares 
   );
   expect(tables.contact_list_members).toHaveLength(2);
 });
+
+test("campanha importa dados colados do Excel sem depender do seletor de arquivos", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  await page.goto("/campanhas/nova");
+  await page.getByLabel("Nome da campanha").fill("Base colada do Excel");
+  await page
+    .getByRole("button", {
+      name: "Importar lista para esta campanha",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "Colar dados da planilha", exact: true })
+    .click();
+  await page
+    .getByLabel("Dados copiados da planilha")
+    .fill(
+      "Nome\tCelular\nContato autorizado\t11999999999\nLead colado\t11988887777",
+    );
+  await page
+    .getByRole("button", { name: "Carregar dados colados", exact: true })
+    .click();
+  await expect(page.getByText("2 válidos", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Importar contatos válidos", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Leads da base selecionada",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText("2 selecionados", { exact: true })).toBeVisible();
+  expect(tables.contact_lists).toHaveLength(1);
+  expect(tables.contact_list_members).toHaveLength(2);
+  expect(tables.contacts).toHaveLength(2);
+  expect(
+    calls.some(
+      (c) => c.name === "campaign.prepare" || c.name === "enqueue_reply",
+    ),
+  ).toBe(false);
+});
+
+test("área de upload recebe planilha arrastada e salva a lista", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  await page.goto("/contatos");
+  await page
+    .getByRole("button", { name: "Importar contatos", exact: true })
+    .click();
+  const data = await page.evaluateHandle(() => {
+    const dt = new DataTransfer();
+    dt.items.add(
+      new File(
+        ["nome,telefone\nLead arrastado,11988887777"],
+        "arrastados.csv",
+        { type: "text/csv" },
+      ),
+    );
+    return dt;
+  });
+  await page
+    .locator(".import-drop-target")
+    .dispatchEvent("drop", { dataTransfer: data });
+  await expect(
+    page.getByText("Arquivo selecionado: arrastados.csv", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("1 válidos", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Importar contatos válidos", exact: true })
+    .click();
+  await expect(page.getByText("Lead arrastado", { exact: true })).toBeVisible();
+  expect(tables.contact_lists).toHaveLength(1);
+  expect(
+    calls.some(
+      (c) => c.name === "enqueue_reply" || c.name === "campaign.prepare",
+    ),
+  ).toBe(false);
+});

@@ -2738,3 +2738,38 @@ tbody tr:hover {
   cursor: pointer;
   color: var(--muted);
 }
+
+.import-drop-target {
+  position: relative;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.import-drop-target:hover,
+.import-drop-target.dragging {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+.import-drop-target:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.import-drop .import-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.import-drop-target .btn {
+  cursor: pointer;
+  max-width: 100%;
+  white-space: normal;
+}
+.import-drop-target small {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

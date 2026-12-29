@@ -262,7 +262,25 @@
   },
   {
     "file": "src/components/ImportContacts.tsx",
-    "line": 116,
+    "line": 149,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "",
+    "target": ""
+  },
+  {
+    "file": "src/components/ImportContacts.tsx",
+    "line": 172,
+    "tag": "Button",
+    "label": "Carregar dados colados",
+    "action": "onClick",
+    "disabled": "{!pasted.trim() || reading}",
+    "target": ""
+  },
+  {
+    "file": "src/components/ImportContacts.tsx",
+    "line": 185,
     "tag": "Button",
     "label": "Baixar planilha modelo",
     "action": "onClick",
@@ -271,7 +289,7 @@
   },
   {
     "file": "src/components/ImportContacts.tsx",
-    "line": 227,
+    "line": 296,
     "tag": "Button",
     "label": "",
     "action": "onClick",

@@ -3,7 +3,7 @@ import {
   parseContactCsv,
   importMapping,
 } from "../lib/contact-import";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { readSheet } from "read-excel-file/browser";
 import { Upload, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -32,6 +32,10 @@ export function ImportContacts({
   const [filename, setFilename] = useState("");
   const importId = useRef(crypto.randomUUID());
   const fileRequest = useRef(0);
+  const fileInputId = useId();
+  const [dragging, setDragging] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasted, setPasted] = useState("");
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [columns, setColumns] = useState<string[]>([]);
   const [nameKey, setNameKey] = useState("");
@@ -46,6 +50,7 @@ export function ImportContacts({
   async function load(file: File) {
     const request = ++fileRequest.current;
     setReading(true);
+    setFilename(file.name);
     setRows([]);
     setColumns([]);
     setImportError("");
@@ -60,7 +65,6 @@ export function ImportContacts({
       const { rows: data, columns: cols } = table;
       if (request !== fileRequest.current) return;
       importId.current = crypto.randomUUID();
-      setFilename(file.name);
       setListName(
         (initialName.trim() || file.name.replace(/\.(csv|xlsx)$/i, " "))
           .trim()
@@ -97,22 +101,87 @@ export function ImportContacts({
         </p>
       )}
       <fieldset disabled={busy} className="import-fields">
-        <div className="import-drop">
-          <Upload size={26} />
-          <b>Traga sua base para o Disparai</b>
+        <label
+          htmlFor={fileInputId}
+          className={`import-drop import-drop-target ${dragging ? "dragging" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!busy) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            if (busy) return;
+            const files = e.dataTransfer.files;
+            if (files.length !== 1) {
+              setImportError("Arraste uma única planilha CSV ou XLSX.");
+              return;
+            }
+            void load(files[0]);
+          }}
+        >
+          <Upload size={28} />
+          <b>Selecione ou arraste sua planilha aqui</b>
+          <span className="btn btn-primary">
+            Selecionar arquivo CSV ou Excel
+          </span>
           <input
+            id={fileInputId}
+            className="import-file-input"
             type="file"
             accept=".csv,.xlsx"
             disabled={busy}
             aria-label="Selecionar planilha"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void load(f);
+              const file = e.target.files?.[0];
+              if (file) void load(file);
+              e.target.value = "";
             }}
           />
-          <small>Telefones são normalizados para o padrão internacional.</small>
+          <small>
+            {filename
+              ? `Arquivo selecionado: ${filename}`
+              : "CSV ou XLSX · até 5 MB · até 5.000 linhas"}
+          </small>
           {reading && <p role="status">Lendo e validando a planilha…</p>}
-        </div>
+        </label>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setPasteOpen((v) => !v)}
+        >
+          {pasteOpen ? "Ocultar dados colados" : "Colar dados da planilha"}
+        </Button>
+        {pasteOpen && (
+          <div className="mt">
+            <Field label="Dados copiados da planilha">
+              <textarea
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+                rows={5}
+                maxLength={5242880}
+                placeholder={"nome\ttelefone\nAna\t11999999999"}
+              />
+            </Field>
+            <p className="muted">
+              Copie as células incluindo os títulos das colunas (Nome e
+              Telefone), ou cole apenas uma coluna de telefones. Confira o
+              mapeamento antes de importar.
+            </p>
+            <Button
+              type="button"
+              disabled={!pasted.trim() || reading}
+              onClick={() =>
+                void load(
+                  new File([pasted], "lista-colada.csv", { type: "text/csv" }),
+                )
+              }
+            >
+              Carregar dados colados
+            </Button>
+          </div>
+        )}
         <Button
           variant="ghost"
           onClick={() =>
@@ -300,6 +369,8 @@ export function ImportContacts({
                   );
                   onOpenChange(false);
                   setRows([]);
+                  setPasted("");
+                  setPasteOpen(false);
                 } catch (e) {
                   setImportError(
                     e instanceof Error

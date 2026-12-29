@@ -97,3 +97,11 @@ it("preserva o primeiro telefone quando a lista de uma coluna não tem cabeçalh
   expect(result.rows).toHaveLength(2);
   expect(result.rows[0].Telefone).toBe("11999999999");
 });
+
+it("não descarta silenciosamente a primeira linha de dados colados sem títulos", () => {
+  expect(() =>
+    parseContactCsv(
+      new TextEncoder().encode("Ana\t11999999999\nBia\t11888888888"),
+    ),
+  ).toThrow(/cabeçalhos/);
+});

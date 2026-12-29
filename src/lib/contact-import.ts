@@ -11,6 +11,13 @@ export function contactTable(input: unknown[][]) {
   if (!grid.length) throw new Error("Arquivo sem contatos.");
   if (grid[0].length === 1 && normalizePhone(cell(grid[0][0])))
     grid.unshift(["Telefone"]);
+  else if (
+    grid[0].length > 1 &&
+    grid[0].some((value) => normalizePhone(cell(value)))
+  )
+    throw new Error(
+      "Adicione cabeçalhos à primeira linha (ex.: Nome e Telefone) ou cole apenas uma coluna de telefones.",
+    );
   const columns = grid[0].map((value) =>
     cell(value)
       .replace(/^\uFEFF/, "")

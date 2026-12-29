@@ -113,3 +113,24 @@ test("importação XLSX lê células e oferece mapeamento de e-mail e campos per
     .getByLabel("Importar demais colunas como campos personalizados")
     .check();
 });
+
+test("clique real no seletor de arquivo abre o diálogo e carrega a planilha", async ({
+  page,
+}) => {
+  await page.goto("/contatos");
+  await page
+    .getByRole("button", { name: "Importar contatos", exact: true })
+    .click();
+  const chooser = page.waitForEvent("filechooser");
+  await page
+    .getByText("Selecionar arquivo CSV ou Excel", { exact: true })
+    .click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "clique-real.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("nome,telefone\nAna,11999999999"),
+  });
+  await expect(page.getByText("1 válidos", { exact: true })).toBeVisible();
+});
