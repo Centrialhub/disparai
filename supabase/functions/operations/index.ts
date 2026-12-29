@@ -1,3 +1,4 @@
+import { dispatchManualReply } from "../_shared/reply-dispatch.ts";
 import { prepareChatMedia, readChatMedia } from "../_shared/chat-media.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 import { z } from "npm:zod@4.6.7";
@@ -73,6 +74,7 @@ export async function handler(request: Request) {
         },
         credential_management: "backend_only",
         chat_media_version: 1,
+        chat_dispatch_version: 1,
         outbound_enabled: env("OUTBOUND_ENABLED") === "true",
         campaigns_enabled:
           env("OUTBOUND_ENABLED") === "true" ||
@@ -91,6 +93,16 @@ export async function handler(request: Request) {
         connections: data ?? [],
         webhook_url: `${env("SUPABASE_URL")}/functions/v1/whatsapp-webhook?organization_id=${org}`,
       });
+    }
+    if (action === "chat.dispatch") {
+      return respond(
+        await dispatchManualReply(
+          db,
+          org,
+          uuid.parse(input.message_id),
+          member.user.id,
+        ),
+      );
     }
     if (action === "chat.media.prepare") {
       const data = z

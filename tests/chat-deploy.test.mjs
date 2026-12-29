@@ -30,7 +30,9 @@ function api({
       if (query.startsWith("select version"))
         return Response.json([
           { version: "202612280023" },
-          ...(installed ? [{ version: "202612280024" }] : []),
+          ...(installed
+            ? [{ version: "202612280024" }, { version: "202612280025" }]
+            : []),
         ]);
       if (query.startsWith("select current_user"))
         return Response.json([

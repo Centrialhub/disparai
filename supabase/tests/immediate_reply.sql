@@ -1,0 +1,31 @@
+begin;
+create function pg_temp.assert_fast(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'FAIL: %',label;end if;end$$;
+insert into auth.users(id) values('a6565656-5656-4565-8565-565656565656'),('a7575757-5757-4575-8575-575757575757');
+insert into public.organizations(id,name) values('b6565656-5656-4565-8565-565656565656','Fast chat A'),('b7575757-5757-4575-8575-575757575757','Fast chat B');
+insert into public.organization_members values('b6565656-5656-4565-8565-565656565656','a6565656-5656-4565-8565-565656565656','admin'),('b7575757-5757-4575-8575-575757575757','a7575757-5757-4575-8575-575757575757','admin');
+insert into public.connections(id,organization_id,name,instance_name,status,phone_number_id) values('c6565656-5656-4565-8565-565656565656','b6565656-5656-4565-8565-565656565656','Fast chat','fast-fixture','open','123456');
+insert into public.contacts(id,organization_id,name,phone) values('d6565656-5656-4565-8565-565656565656','b6565656-5656-4565-8565-565656565656','A','+99956565656'),('d7575757-5757-4575-8575-575757575757','b6565656-5656-4565-8565-565656565656','B','+99957575757');
+insert into public.conversations(id,organization_id,contact_id,connection_id,control,last_customer_message_at) values('e6565656-5656-4565-8565-565656565656','b6565656-5656-4565-8565-565656565656','d6565656-5656-4565-8565-565656565656','c6565656-5656-4565-8565-565656565656','human',now()),('e7575757-5757-4575-8575-575757575757','b6565656-5656-4565-8565-565656565656','d7575757-5757-4575-8575-575757575757','c6565656-5656-4565-8565-565656565656','human',now());
+set local role authenticated;select set_config('request.jwt.claim.sub','a6565656-5656-4565-8565-565656565656',true);
+select set_config('fast.older',public.enqueue_reply('b6565656-5656-4565-8565-565656565656','e6565656-5656-4565-8565-565656565656',0,'older',gen_random_uuid())::text,true);
+select set_config('fast.target',public.enqueue_reply('b6565656-5656-4565-8565-565656565656','e7575757-5757-4575-8575-575757575757',0,'target',gen_random_uuid())::text,true);
+do $$begin
+ begin perform public.claim_human_reply('b6565656-5656-4565-8565-565656565656',current_setting('fast.target')::uuid,'a6565656-5656-4565-8565-565656565656');raise exception 'browser claimed service job';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('fast.next',public.enqueue_reply('b6565656-5656-4565-8565-565656565656','e7575757-5757-4575-8575-575757575757',0,'next',gen_random_uuid())::text,true);
+reset role;
+update public.outbound_jobs set created_at=now()+interval '1 second' where message_id=current_setting('fast.next')::uuid;
+select set_config('fast.claim',public.claim_human_reply('b6565656-5656-4565-8565-565656565656',current_setting('fast.target')::uuid,'a6565656-5656-4565-8565-565656565656')::text,true);
+select pg_temp.assert_fast((current_setting('fast.claim')::jsonb->>'claimed')::boolean,'exact target claimed');
+select pg_temp.assert_fast((select status='pending' from public.outbound_jobs where message_id=current_setting('fast.older')::uuid),'other conversation untouched');
+select pg_temp.assert_fast(not coalesce((public.claim_human_reply('b6565656-5656-4565-8565-565656565656',current_setting('fast.target')::uuid,'a6565656-5656-4565-8565-565656565656')->>'claimed')::boolean,false),'repeated request cannot send leased message again');
+select pg_temp.assert_fast(public.claim_human_reply('b6565656-5656-4565-8565-565656565656',current_setting('fast.next')::uuid,'a6565656-5656-4565-8565-565656565656')->>'status'='pending','same conversation preserves order');
+select pg_temp.assert_fast(public.delivery_ready('reply',(current_setting('fast.claim')::jsonb->>'id')::uuid,(current_setting('fast.claim')::jsonb->>'token')::uuid),'normal delivery checks preserved');
+update public.outbound_jobs set lease_until=now()-interval '1 second' where message_id=current_setting('fast.target')::uuid;
+select pg_temp.assert_fast(public.claim_human_reply('b6565656-5656-4565-8565-565656565656',current_setting('fast.target')::uuid,'a6565656-5656-4565-8565-565656565656')->>'status'='uncertain','expired lease never retried');
+do $$begin
+ begin perform public.claim_human_reply('b6565656-5656-4565-8565-565656565656',current_setting('fast.older')::uuid,'a7575757-5757-4575-8575-575757575757');raise exception 'foreign actor accepted';exception when raise_exception then if sqlerrm='foreign actor accepted' then raise;end if;end;
+end$$;
+update public.conversations set last_customer_message_at=now()-interval '25 hours' where id='e6565656-5656-4565-8565-565656565656';
+select pg_temp.assert_fast(public.claim_human_reply('b6565656-5656-4565-8565-565656565656',current_setting('fast.older')::uuid,'a6565656-5656-4565-8565-565656565656')->>'status'='cancelled','window rechecked');
+rollback;

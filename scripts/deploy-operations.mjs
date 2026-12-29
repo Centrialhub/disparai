@@ -19,7 +19,12 @@ export function operationalSource(name) {
     ...(["operations", "worker"].includes(name)
       ? ["functions/_shared/chat-media.ts"]
       : []),
-    ...(name === "operations" ? ["functions/_shared/documents.ts"] : []),
+    ...(name === "operations"
+      ? [
+          "functions/_shared/reply-dispatch.ts",
+          "functions/_shared/documents.ts",
+        ]
+      : []),
     `functions/${name}/index.ts`,
   ];
   const external = new Set();

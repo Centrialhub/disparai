@@ -5,8 +5,10 @@ import {
   adminTokenFromEnvironment,
 } from "./provision-supabase.mjs";
 import { operationalSource } from "./deploy-operations.mjs";
-const version = "202612280024";
-const migration = "202612280024_chat_experience.sql";
+const migrations = [
+  "202612280024_chat_experience.sql",
+  "202612280025_immediate_human_replies.sql",
+];
 export async function deployChat({
   apply = false,
   token,
@@ -16,7 +18,7 @@ export async function deployChat({
     return {
       mode: "plan",
       project: PROJECT_REF,
-      migration,
+      migrations,
       functions: ["worker", "operations"],
       changesDispatchFlags: false,
       sendsMessages: false,
@@ -91,19 +93,26 @@ export async function deployChat({
     return response.json();
   }
   const before = await health();
-  let applied = false;
-  if (!history.some((h) => h.version === version)) {
-    const sql = readFileSync(
-      new URL(`../supabase/migrations/${migration}`, import.meta.url),
-      "utf8",
-    );
-    const marker = "$chat_migration$";
-    if (sql.includes(marker)) throw new Error("Delimitador inválido.");
+  const pending = migrations.filter(
+    (file) => !history.some((h) => h.version === file.split("_")[0]),
+  );
+  if (pending.length) {
+    const statements = pending
+      .map((file) => {
+        const sql = readFileSync(
+          new URL(`../supabase/migrations/${file}`, import.meta.url),
+          "utf8",
+        );
+        const [version, ...parts] = file.replace(/\.sql$/, "").split("_");
+        const marker = `$chat_migration_${version}$`;
+        if (sql.includes(marker)) throw new Error("Delimitador inválido.");
+        return `${sql}\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('${version}','${parts.join("_")}',array[${marker}${sql}${marker}]);`;
+      })
+      .join("\n");
     await query(
-      `begin;select pg_advisory_xact_lock(hashtext('disparai:operations-deploy'));${sql}\ninsert into supabase_migrations.schema_migrations(version,name,statements) values('${version}','chat_experience',array[${marker}${sql}${marker}]);notify pgrst,'reload schema';commit;`,
+      `begin;select pg_advisory_xact_lock(hashtext('disparai:operations-deploy'));${statements}\nnotify pgrst,'reload schema';commit;`,
       false,
     );
-    applied = true;
   }
   const deployed = [];
   for (const name of ["worker", "operations"]) {
@@ -138,13 +147,13 @@ export async function deployChat({
     }
   }
   const [verified] = await query(
-    "select c.relrowsecurity as rls, exists(select 1 from storage.buckets where id='chat-media' and not public) as private_bucket, to_regprocedure('public.enqueue_chat_message(uuid,uuid,bigint,uuid,text,uuid,uuid,text)') is not null as queue_rpc from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='chat_media_assets'",
+    "select c.relrowsecurity as rls, exists(select 1 from storage.buckets where id='chat-media' and not public) as private_bucket, to_regprocedure('public.enqueue_chat_message(uuid,uuid,bigint,uuid,text,uuid,uuid,text)') is not null and to_regprocedure('public.claim_human_reply(uuid,uuid,uuid)') is not null as queue_rpc from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='chat_media_assets'",
   );
   if (!verified?.rls || !verified.private_bucket || !verified.queue_rpc)
     throw new Error("Verificação do banco do chat não confirmada.");
   return {
     project: PROJECT_REF,
-    appliedMigration: applied ? migration : null,
+    appliedMigrations: pending,
     functions: deployed,
     privateMedia: true,
     dispatchFlagsPreserved: true,

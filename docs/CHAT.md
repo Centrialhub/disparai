@@ -38,7 +38,7 @@ npm run supabase:chat -- --plan
 npm run supabase:chat -- --apply
 ```
 
-O comando direcionado aplica somente `202612280024_chat_experience.sql`, publica `worker`, confere sua saúde e preservação das flags e então publica `operations`. Não escreve segredos, não altera o cron, não mexe na Evolution e não processa a fila. Não utilizar o instalador geral para esta atualização, pois ele possui etapas de instalação que redefinem flags de envio.
+O comando direcionado aplica as migrations pendentes 24 (mídia privada) e 25 (respostas imediatas), publica `worker`, confere sua saúde e preservação das flags e então publica `operations`. Não escreve segredos, não altera o cron, não mexe na Evolution e não processa a fila. Não utilizar o instalador geral para esta atualização, pois ele possui etapas de instalação que redefinem flags de envio.
 
 A credencial fica em memória e nunca é incluída no relatório. Uma falha com resultado incerto deve ser inspecionada antes de repetir a publicação. O plano não utiliza credenciais nem faz rede.
 
@@ -57,3 +57,15 @@ As mensagens antigas de campanha guardam referências ao template e à campanha.
 Limite do histórico antigo: não existe cópia imutável do payload completo em cada mensagem de campanha. A identificação “conteúdo da campanha” explica essa origem; alterações posteriores do template/campanha podem afetar a reconstrução. Campos ou imagem ausentes mostram indisponibilidade, sem preencher dados fictícios. Botões de resposta rápida são exibidos como rótulos; abrir o histórico não envia respostas.
 
 Atualização da autorização administrativa: o token renovado é aceito pela API, mas a sessão SQL é `supabase_read_only_user`, sem INSERT nem CREATE, mesmo com a solicitação de execução em modo de escrita. A atualização do chat permanece sem aplicar. O instalador agora identifica essa limitação antes de acessar o Vault ou aplicar DDL e pede Database / SQL em Read and write. A publicação de worker e operations também requer Edge Functions em Read and write no mesmo projeto. Nenhuma fila foi processada para verificar essa autorização.
+
+## Respostas manuais sem aguardar o cron
+
+A inspeção remota encontrou o agendador em `* * * * *` e o worker existente processa somente duas respostas por rodada. Havia oito respostas humanas pendentes, a mais antiga há aproximadamente cinco minutos. Esse desenho causa espera na entrega mesmo com a mensagem já salva.
+
+A migration `202612280025_immediate_human_replies.sql` adiciona uma reserva exclusiva por mensagem humana, acessível somente ao serviço. `operations` oferece `chat.dispatch`: após autenticar a sessão, tenta enviar apenas o UUID que o usuário acabou de registrar, sem invocar o worker geral, campanhas ou IA. Revalida empresa, responsável, controle/versão, janela, descadastro e número. O envio usa a mesma confirmação/reserva e a mesma finalização existentes; resultado de transporte incerto não é repetido. Duas chamadas simultâneas não reservam a mesma mensagem duas vezes. A ordenação é preservada dentro da conversa, com o cron como contingência.
+
+O navegador só utiliza esse caminho quando o backend informa `chat_dispatch_version: 1`. A mensagem aparece como pendente imediatamente após o banco confirmar o cadastro; nunca é apresentada como enviada sem confirmação. A próxima digitação é liberada sem esperar a API da Meta. Os pedidos imediatos do mesmo navegador/conversa são sequenciados. Falha na confirmação não cria nem reenvia outra mensagem.
+
+O comando `npm run supabase:chat -- --apply` agora aplica as migrations 24 e 25 pendentes e publica as funções sem alterar flags ou processar filas. A ativação remota do caminho imediato continua bloqueada pela permissão somente leitura do token atual. A velocidade final de entrega continua dependendo da rede e da Meta; o objetivo é remover a espera artificial pelo agendador, sem prometer prazo de entrega do provedor.
+
+Os testes interceptam a Meta, usam PostgreSQL descartável e incluem concorrência real com duas sessões, alvo exato, ordenação, janela, controle, bloqueio de navegador na reserva, repetição, erro de rede, rejeição da Meta e disponibilidade do campo para a próxima digitação. Nenhum envio real foi feito para validar essa correção.

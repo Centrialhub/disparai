@@ -37,7 +37,7 @@ const metadata = await query(
 if (
   metadata[0].tables !== 33 ||
   metadata[0].protected !== 33 ||
-  metadata[0].migrations < 24
+  metadata[0].migrations < 25
 )
   throw new Error("Schema operacional incompleto.");
 if (metadata[0].vault_exposed)

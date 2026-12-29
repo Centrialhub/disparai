@@ -151,6 +151,8 @@ export function Inbox({ org }: { org: string | null }) {
     [reactionFor, setReactionFor] = useState<string | null>(null),
     [hasNew, setHasNew] = useState(false),
     [now, setNow] = useState(() => Date.now());
+  const [immediateReplies, setImmediateReplies] = useState(false);
+  const dispatchChains = useRef(new Map<string, Promise<void>>());
   const [chatBackendReady, setChatBackendReady] = useState(false);
   const caps = {
     media: rawCaps.media && chatBackendReady,
@@ -199,6 +201,7 @@ export function Inbox({ org }: { org: string | null }) {
     let live = true;
     setEnabled(false);
     setChatBackendReady(false);
+    setImmediateReplies(false);
     setCapsLoading(true);
     setCaps({ media: false, replies: false, reactions: false });
     if (supabase)
@@ -210,6 +213,7 @@ export function Inbox({ org }: { org: string | null }) {
         .then(async (r) => {
           if (!live) return;
           setChatBackendReady(r.chat_media_version === 1);
+          setImmediateReplies(r.chat_dispatch_version === 1);
           setEnabled(
             r.human_replies_enabled === true || r.outbound_enabled === true,
           );
@@ -465,8 +469,9 @@ export function Inbox({ org }: { org: string | null }) {
           );
       }
       const body = chosen?.kind === "audio" ? "" : snapshot;
+      let messageId: string;
       if (caps.replies)
-        await callRpc("enqueue_chat_message", {
+        messageId = await callRpc("enqueue_chat_message", {
           org,
           conversation: current.id,
           expected_version: current.control_version,
@@ -481,7 +486,7 @@ export function Inbox({ org }: { org: string | null }) {
           throw new Error(
             "Arquivos e respostas vinculadas ainda não estão habilitados nesta conta.",
           );
-        await callRpc("enqueue_reply", {
+        messageId = await callRpc("enqueue_reply", {
           org,
           conversation: current.id,
           expected_version: current.control_version,
@@ -489,7 +494,70 @@ export function Inbox({ org }: { org: string | null }) {
           dedupe: key,
         });
       }
+      if (typeof messageId !== "string" || !/^[a-f0-9-]{36}$/i.test(messageId))
+        throw new Error(
+          "Não foi possível confirmar o registro da resposta. Atualize a conversa antes de tentar novamente.",
+        );
+      if (immediateReplies) {
+        const previous =
+          dispatchChains.current.get(capturedKey) ?? Promise.resolve();
+        const next = previous
+          .catch(() => {})
+          .then(async () => {
+            try {
+              const result = await operations("chat.dispatch", {
+                organization_id: org,
+                message_id: messageId,
+              });
+              if (["failed", "cancelled", "uncertain"].includes(result.status))
+                toast.error(
+                  result.reason ?? "Confira o status da resposta na conversa.",
+                );
+            } catch {
+              toast.error(
+                "A resposta foi salva. Não foi possível confirmar o envio imediato; acompanhe o status antes de reenviar.",
+              );
+            } finally {
+              if (activeKey.current === capturedKey) setRevision((v) => v + 1);
+            }
+          });
+        dispatchChains.current.set(capturedKey, next);
+        void next.finally(() => {
+          if (dispatchChains.current.get(capturedKey) === next)
+            dispatchChains.current.delete(capturedKey);
+        });
+      }
       if (activeKey.current === capturedKey) {
+        setMessageScope(capturedKey);
+        setMessages((previous) =>
+          previous.some((m) => m.id === messageId)
+            ? previous
+            : [
+                ...previous,
+                {
+                  id: messageId,
+                  organization_id: org,
+                  created_at: new Date().toISOString(),
+                  conversation_id: current.id,
+                  direction: "outbound",
+                  sender_type: "human",
+                  type: chosen?.kind ?? "text",
+                  status: "pending",
+                  content: {
+                    text: body,
+                    ...(chosen
+                      ? {
+                          chat_media: {
+                            asset_id: asset,
+                            filename: chosen.file.name,
+                          },
+                        }
+                      : {}),
+                    ...(quoted ? { context: { local_id: quoted.id } } : {}),
+                  },
+                },
+              ],
+        );
         if (chosen?.kind !== "audio")
           setDraft({
             key: storageKey,
@@ -509,9 +577,11 @@ export function Inbox({ org }: { org: string | null }) {
           /* Optional browser draft. */
         }
       toast.success(
-        "Resposta adicionada à fila oficial. Acompanhe o status na conversa.",
+        immediateReplies
+          ? "Resposta salva. Enviando pela conexão oficial…"
+          : "Resposta adicionada à fila oficial. Acompanhe o status na conversa.",
       );
-      await refresh();
+      void refresh();
     } catch (e) {
       notifyError(e);
     } finally {

@@ -736,6 +736,62 @@ try {
       });
     },
   );
+  await admin.query(
+    readFileSync(
+      new URL("../supabase/tests/immediate_reply.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  ok(
+    "resposta imediata: alvo exato, reserva exclusiva, isolamento, janela e ausência de repetição",
+    () => {},
+  );
+  const fastContact = randomUUID(),
+    fastConversation = randomUUID(),
+    fastMessage = randomUUID();
+  await admin.query(
+    "insert into contacts(id,organization_id,name,phone) values($1,$2,'Fast concurrent','+99965656565')",
+    [fastContact, ids.org1],
+  );
+  await admin.query(
+    "update connections set phone_number_id='123456' where id=$1",
+    [ids.conn1],
+  );
+  await admin.query(
+    "insert into conversations(id,organization_id,contact_id,connection_id,control,last_customer_message_at) values($1,$2,$3,$4,'human',now())",
+    [fastConversation, ids.org1, fastContact, ids.conn1],
+  );
+  await admin.query(
+    "insert into messages(id,organization_id,conversation_id,direction,sender_type,content) values($1,$2,$3,'outbound','human','{\"text\":\"Concurrency fixture\"}')",
+    [fastMessage, ids.org1, fastConversation],
+  );
+  await admin.query(
+    "insert into outbound_jobs(organization_id,conversation_id,message_id,control_version,sender_type) values($1,$2,$3,0,'human')",
+    [ids.org1, fastConversation, fastMessage],
+  );
+  await a.query("set role service_role");
+  await b.query("set role service_role");
+  const fastClaims = await Promise.all([
+    a.query("select claim_human_reply($1,$2,$3) result", [
+      ids.org1,
+      fastMessage,
+      ids.u1,
+    ]),
+    b.query("select claim_human_reply($1,$2,$3) result", [
+      ids.org1,
+      fastMessage,
+      ids.u1,
+    ]),
+  ]);
+  ok(
+    "concorrência real: duas solicitações imediatas reservam a resposta uma única vez",
+    () => {
+      assert.equal(
+        fastClaims.filter((r) => r.rows[0].result.claimed === true).length,
+        1,
+      );
+    },
+  );
   // The disposable database and all concurrency fixtures are removed in finally.
   console.log(
     `\n${count} verificações de PostgreSQL passaram; duas sessões independentes usadas nos testes de concorrência.`,

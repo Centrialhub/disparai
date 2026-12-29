@@ -13,6 +13,7 @@ async function backend(
   humanReplies = false,
   campaignsEnabled = false,
   chatFeatures = false,
+  immediateReplies = false,
 ) {
   const userData = {
     id: user,
@@ -211,12 +212,21 @@ async function backend(
               campaigns_enabled: campaignsEnabled,
               human_replies_enabled: humanReplies,
               chat_media_version: chatFeatures ? 1 : 0,
+              chat_dispatch_version: immediateReplies ? 1 : 0,
               webhook_configured: false,
               graph_version_configured: false,
               openai_configured: false,
               webhook_url: "https://example.test/webhook",
             },
           });
+        if (body.action === "chat.dispatch") {
+          expect(immediateReplies).toBe(true);
+          const m = tables.messages.find((m) => m.id === body.message_id);
+          if (m) m.status = "sent";
+          return route.fulfill({
+            json: { message_id: body.message_id, status: "sent" },
+          });
+        }
         if (body.action === "chat.media.prepare") {
           expect(chatFeatures).toBe(true);
           expect(body.storage_path).toContain(
@@ -2998,4 +3008,55 @@ test("histórico mostra texto, variáveis, imagem privada e botões da campanha 
   await expect(
     page.getByText("Olá Ana! Conheça nosso lote na Zona Sul.", { exact: true }),
   ).toBeVisible();
+});
+
+test("resposta manual sai pelo caminho imediato após persistir, sem esperar cron nem bloquear a próxima digitação", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(
+    page,
+    "admin",
+    false,
+    true,
+    false,
+    false,
+    true,
+  );
+  tables.conversations[0].control = "human";
+  tables.conversations[0].assigned_to = user;
+  let release!: () => void;
+  const released = new Promise<void>((r) => {
+    release = r;
+  });
+  const dispatches: RecordData[] = [];
+  await page.route("**/functions/v1/operations", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action !== "chat.dispatch") return route.fallback();
+    expect(tables.messages.some((m) => m.id === body.message_id)).toBe(true);
+    dispatches.push(body);
+    await released;
+    return route.fulfill({
+      json: { message_id: body.message_id, status: "sent" },
+    });
+  });
+  await page.goto("/conversas");
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  const field = page.getByLabel("Resposta ao cliente");
+  await field.fill("Resposta sem espera de minuto");
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect.poll(() => dispatches.length).toBe(1);
+  await expect(field).toBeEnabled();
+  await expect(field).toHaveValue("");
+  await expect(
+    page
+      .locator(".chat-bubble")
+      .filter({ hasText: "Resposta sem espera de minuto" }),
+  ).toContainText("Na fila");
+  await field.fill("Próxima resposta em digitação");
+  expect(calls.filter((c) => c.name === "enqueue_reply")).toHaveLength(1);
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+  release();
+  await expect(field).toHaveValue("Próxima resposta em digitação");
 });
