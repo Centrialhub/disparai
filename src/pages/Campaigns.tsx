@@ -42,40 +42,95 @@ export function Campaigns({ org }: { org: string | null }) {
   );
   const manage = useManager(org);
   const [enabled, setEnabled] = useState(false);
+  const [serverManage, setServerManage] = useState<boolean | null>(null);
+  const [activationClock, setActivationClock] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setActivationClock(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
   const [detail, setDetail] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
+  const [activation, setActivation] = useState<{
+    campaign_id: string;
+    name: string;
+    status: string;
+    authorized: number;
+    excluded: number;
+    total: number;
+    scheduled_at: string | null;
+  } | null>(null);
+  const [activationError, setActivationError] = useState("");
+  const [readinessError, setReadinessError] = useState("");
+  const [readinessRevision, setReadinessRevision] = useState(0);
+
   useEffect(() => {
     let live = true;
+    setReadinessError("");
+    setServerManage(null);
+    setEnabled(false);
     if (org)
       void operations("readiness", { organization_id: org })
         .then((r) => {
-          if (live)
+          if (live) {
             setEnabled(
               r.campaigns_enabled === true || r.outbound_enabled === true,
             );
+            setServerManage(
+              typeof r.can_manage_campaigns === "boolean"
+                ? r.can_manage_campaigns
+                : null,
+            );
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (live)
+            setReadinessError(
+              "Não foi possível verificar a liberação de campanhas. Clique em Verificar novamente.",
+            );
+        });
     return () => {
       live = false;
     };
-  }, [org]);
-  async function prepare(id: string) {
-    if (
-      !confirm(
-        "Ativar esta campanha para envio real aos destinatários autorizados? O agendamento será respeitado.",
-      )
-    )
-      return;
+  }, [org, readinessRevision]);
+  async function reviewActivation(id: string) {
+    setBusy(true);
+    setActivationError("");
+    try {
+      const data = await operations("campaign.preview_existing", {
+        organization_id: org,
+        campaign_id: id,
+      });
+      setActivation(data);
+    } catch (e) {
+      setActivationError(
+        e instanceof Error ? e.message : "Não foi possível revisar a campanha.",
+      );
+      notifyError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function prepare() {
+    if (!activation) return;
     setBusy(true);
     try {
       const r = await operations("campaign.prepare", {
         organization_id: org,
-        campaign_id: id,
+        campaign_id: activation.campaign_id,
         confirmed: true,
+        confirmed_count: activation.authorized,
       });
-      toast.success(`${r.queued} destinatários adicionados à fila.`);
+      toast.success(
+        r.repeated
+          ? "Esta campanha já foi ativada; nenhum envio foi duplicado."
+          : `${r.queued} destinatários adicionados à fila.`,
+      );
+      setActivation(null);
       await refresh();
     } catch (e) {
+      setActivationError(
+        e instanceof Error ? e.message : "Não foi possível ativar a campanha.",
+      );
       notifyError(e);
     } finally {
       setBusy(false);
@@ -98,6 +153,99 @@ export function Campaigns({ org }: { org: string | null }) {
   }
   return (
     <>
+      <Dialog
+        open={!!activation}
+        onOpenChange={(open) => {
+          if (!open && !busy) {
+            setActivation(null);
+            setActivationError("");
+          }
+        }}
+        title="Ativar campanha salva"
+        description="Esta confirmação acontece dentro do DisparAI."
+      >
+        {activation && (
+          <>
+            <p>
+              <b>{activation.name}</b>
+            </p>
+            <p>
+              {activation.total} selecionados ·{" "}
+              <b>{activation.authorized} autorizados</b> · {activation.excluded}{" "}
+              fora do envio.
+            </p>
+            <p>
+              {activation.scheduled_at
+                ? `Agendamento: ${new Date(activation.scheduled_at).toLocaleString("pt-BR", { timeZoneName: "short" })}`
+                : "A campanha será colocada na fila para envio agora."}
+            </p>
+            {activation.authorized === 0 && (
+              <p className="notice error" role="alert">
+                Nenhum contato possui autorização registrada. Registre o
+                consentimento em Contatos antes de ativar. O rascunho será
+                preservado.
+              </p>
+            )}
+            {activation.status !== "draft" && (
+              <p className="notice">
+                Esta campanha já não é um rascunho. Atualize a lista para
+                consultar o estado atual.
+              </p>
+            )}
+            {!enabled && (
+              <p className="notice error" role="alert">
+                A liberação de campanhas não pôde ser confirmada. Use Verificar
+                novamente e tente de novo.
+              </p>
+            )}
+            {activation.scheduled_at &&
+              new Date(activation.scheduled_at).getTime() <=
+                activationClock && (
+                <p className="notice error" role="alert">
+                  O agendamento venceu. Abra Detalhes e ajuste a data ou remova
+                  o horário para enviar agora.
+                </p>
+              )}
+            {activationError && (
+              <p className="notice error" role="alert">
+                {activationError}
+              </p>
+            )}
+            <div className="actions list-edit-actions">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setActivation(null);
+                  setActivationError("");
+                }}
+              >
+                Voltar sem ativar
+              </Button>
+              <Button
+                disabled={
+                  busy ||
+                  !enabled ||
+                  activation.authorized === 0 ||
+                  activation.status !== "draft" ||
+                  !!(
+                    activation.scheduled_at &&
+                    new Date(activation.scheduled_at).getTime() <=
+                      activationClock
+                  )
+                }
+                onClick={() => void prepare()}
+              >
+                {busy
+                  ? "Ativando…"
+                  : activation.scheduled_at
+                    ? "Confirmar ativação agendada"
+                    : "Confirmar ativação agora"}
+              </Button>
+            </div>
+          </>
+        )}
+      </Dialog>
       <PageHead
         eyebrow="COMUNICAÇÃO OFICIAL"
         title="Campanhas"
@@ -110,6 +258,31 @@ export function Campaigns({ org }: { org: string | null }) {
           </Button>
         }
       />
+      {readinessError && (
+        <p className="notice error" role="alert">
+          {readinessError}
+        </p>
+      )}
+      {activationError && !activation && (
+        <p className="notice error" role="alert">
+          {activationError}
+        </p>
+      )}
+      {!manage && serverManage === false && org && (
+        <p className="notice">
+          A ativação é permitida apenas para administradores e supervisores.
+        </p>
+      )}
+      <Button
+        variant="ghost"
+        disabled={busy}
+        onClick={() => {
+          setReadinessRevision((v) => v + 1);
+          void refresh();
+        }}
+      >
+        Verificar novamente
+      </Button>
       <section className="panel">
         <div className="table-toolbar">
           <div className="tabs-inline">
@@ -190,8 +363,8 @@ export function Campaigns({ org }: { org: string | null }) {
                         {r.status === "draft" && (
                           <Button
                             size="sm"
-                            disabled={!manage || busy || !enabled}
-                            onClick={() => void prepare(r.id)}
+                            disabled={!(manage || serverManage) || busy}
+                            onClick={() => void reviewActivation(r.id)}
                           >
                             Ativar envio
                           </Button>

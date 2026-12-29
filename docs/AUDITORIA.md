@@ -6,7 +6,7 @@ A versão anterior tinha cinco rotas ilustrativas e salvava campanhas apenas com
 
 ## Inventário e método
 
-O inventário está em [audit/controls.json](audit/controls.json) e pode ser regenerado com `npm run audit:controls`. A análise percorre elementos Button/button, formulários e links nos componentes TSX, registrando arquivo, linha, ação, destino e condição de bloqueio. O inventário contém 154 elementos estruturais: inclui controles reutilizados e botões renderizados por linha; não representa 154 cenários externos homologados.
+O inventário está em [audit/controls.json](audit/controls.json) e pode ser regenerado com `npm run audit:controls`. A análise percorre elementos Button/button, formulários e links nos componentes TSX, registrando arquivo, linha, ação, destino e condição de bloqueio. O inventário contém 157 elementos estruturais: inclui controles reutilizados e botões renderizados por linha; não representa 157 cenários externos homologados.
 
 Os controles foram examinados no código, suas rotas foram visitadas com Playwright e os fluxos críticos foram exercitados com API simulada. Regras de acesso, persistência, concorrência e idempotência foram verificadas separadamente em PostgreSQL real. A verificação remota usa transações com ROLLBACK; os dados e usuários de teste não permanecem no projeto.
 
@@ -62,11 +62,11 @@ npm run test:e2e
 npm run audit:controls
 ```
 
-A suíte cobre 50 testes Vitest, 21 testes de orquestração, 34 testes Deno (incluindo os parsers), 52 verificações agrupadas de PostgreSQL e 32 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
+A suíte cobre 50 testes Vitest, 21 testes de orquestração, 34 testes Deno (incluindo os parsers), 52 verificações agrupadas de PostgreSQL e 34 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
 
 Os testes Playwright verificam todas as rotas, cadastro/empresa/contato, importação CSV e XLSX, persistência por recarga de agentes e conhecimento, transferência humana, observações, campanha sem disparo, CRUD de automações, bloqueio de atendente e responsividade dos novos módulos a 390 px. O build sem variáveis de publicação também é testado, incluindo falha de configuração e nova tentativa.
 
-A instalação remota usa migrations incrementais `202612280003` a `202612280019`, com histórico registrado. O agendador usa pg_cron + extensão HTTP síncrona e token exclusivo no Supabase Vault, sem chave de serviço em SQL versionado. `scripts/verify-operations.mjs` verifica metadados, permissões internas, funções, Cron, transações com ROLLBACK e saúde do worker **sem solicitar processamento**.
+A instalação remota usa migrations incrementais `202612280003` a `202612280020`, com histórico registrado. O agendador usa pg_cron + extensão HTTP síncrona e token exclusivo no Supabase Vault, sem chave de serviço em SQL versionado. `scripts/verify-operations.mjs` verifica metadados, permissões internas, funções, Cron, transações com ROLLBACK e saúde do worker **sem solicitar processamento**.
 
 ## Bloqueios antes da homologação de envios
 
@@ -77,3 +77,9 @@ A instalação remota usa migrations incrementais `202612280003` a `202612280019
 5. A liberação geral de `OUTBOUND_ENABLED=true` exige autorização operacional própria. Um teste pontual pode processar exclusivamente a reserva do destinatário autorizado pelo backend, preservando `OUTBOUND_ENABLED=false`, sem liberar campanhas ou respostas gerais. Não repetir tentativas com resultado incerto.
 
 Não são dependências de credenciais e continuam como desenvolvimento pendente: anexos livres no chat e templates com vídeo/documento nos envios; player de mídia recebida; edição remota de template; ação de webhook externo nas automações; gatilhos adicionais; paginação além dos limites indicados; OCR; relatórios de tempo médio/coortes; reconciliação assistida de envios incertos; configuração avançada de horário/memória e provedores de IA adicionais. Esses itens não são apresentados como prontos nem simulados.
+
+### Ativação de campanhas salvas
+
+O botão Ativar envio abre uma revisão dentro do aplicativo, com contagem autoritativa dos destinatários autorizados, exclusões e horário. A confirmação nativa do navegador foi removida desse fluxo. Falhas na consulta de liberação ficam visíveis e podem ser verificadas novamente. O backend valida empresa, perfil, consentimento e horário e impede fila duplicada em novas tentativas. Nenhuma campanha real foi ativada para testar essa alteração.
+
+A consulta remota de revisão encontrou a campanha CAMPANHA CAZZA LOTE ZONA SUL em rascunho, com 807 destinatários, zero autorizações registradas e sem agendamento. A confirmação permanece bloqueada nesse caso. A saúde do worker confirmou campanhas liberadas por controle específico e IA automática bloqueada; não foi solicitado processamento nem envio.

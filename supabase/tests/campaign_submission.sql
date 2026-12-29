@@ -30,6 +30,17 @@ select pg_temp.check_submission(public.claim_delivery('campaign') is null,'worke
 update public.campaigns set scheduled_at=now()-interval '1 minute' where id=current_setting('submission.schedule')::uuid;
 update public.message_queue set available_at=now()-interval '1 minute' where campaign_id=current_setting('submission.schedule')::uuid;
 select pg_temp.check_submission(public.claim_delivery('campaign')->>'campaign_id'=current_setting('submission.schedule'),'worker claims scheduled campaign only when due');
+
+select set_config('activation.draft',public.save_campaign('b4444444-4444-4444-8444-444444444444','Rascunho existente','c4444444-4444-4444-8444-444444444444','e4444444-4444-4444-8444-444444444444',array['d4444444-4444-4444-8444-444444444444'::uuid,'d5555555-5555-4555-8555-555555555555'])::text,true);
+select pg_temp.check_submission((public.campaign_activation_preview('b4444444-4444-4444-8444-444444444444',current_setting('activation.draft')::uuid)->>'authorized')::int=1,'saved draft preview uses actual consent count');
+do $$begin begin perform public.activate_saved_campaign('b4444444-4444-4444-8444-444444444444',current_setting('activation.draft')::uuid,2);raise exception 'stale saved confirmation accepted';exception when raise_exception then if sqlerrm='stale saved confirmation accepted' then raise;end if;end;end$$;
+select pg_temp.check_submission((select status='draft' from public.campaigns where id=current_setting('activation.draft')::uuid),'failed activation leaves draft intact');
+select public.activate_saved_campaign('b4444444-4444-4444-8444-444444444444',current_setting('activation.draft')::uuid,1);
+select pg_temp.check_submission((public.activate_saved_campaign('b4444444-4444-4444-8444-444444444444',current_setting('activation.draft')::uuid,1)->>'repeated')::boolean,'saved draft activation is idempotent');
+select pg_temp.check_submission((select count(*)=1 from public.message_queue where campaign_id=current_setting('activation.draft')::uuid),'activation retry cannot duplicate delivery');
+select set_config('activation.expired',public.save_campaign('b4444444-4444-4444-8444-444444444444','Agendamento vencido','c4444444-4444-4444-8444-444444444444','e4444444-4444-4444-8444-444444444444',array['d4444444-4444-4444-8444-444444444444'::uuid],'{}',now()+interval '1 hour')::text,true);
+update public.campaigns set scheduled_at=now()-interval '1 hour' where id=current_setting('activation.expired')::uuid;
+do $$begin begin perform public.activate_saved_campaign('b4444444-4444-4444-8444-444444444444',current_setting('activation.expired')::uuid,1);raise exception 'expired saved schedule accepted';exception when raise_exception then if sqlerrm='expired saved schedule accepted' then raise;end if;end;end$$;
 set local role authenticated;select set_config('request.jwt.claim.sub','a5555555-5555-4555-8555-555555555555',true);
 do $$begin begin perform public.submit_campaign('b4444444-4444-4444-8444-444444444444','f9999999-9999-4999-8999-999999999999',current_setting('submission.config')::jsonb,'now',1);raise exception 'cross org submit';exception when raise_exception then if sqlerrm='cross org submit' then raise;end if;end;end$$;
 rollback;

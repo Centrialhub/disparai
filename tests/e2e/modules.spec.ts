@@ -151,6 +151,45 @@ async function backend(
               webhook_url: "https://example.test/webhook",
             },
           });
+        if (body.action === "campaign.preview_existing") {
+          const campaign = tables.campaigns.find(
+            (c) => c.id === body.campaign_id,
+          )!;
+          const ids = (tables.campaign_recipients ?? [])
+            .filter((r) => r.campaign_id === campaign.id)
+            .map((r) => r.contact_id);
+          const authorized = ids.filter((id) =>
+            tables.contact_consents.some(
+              (cc) => cc.contact_id === id && !cc.revoked_at,
+            ),
+          ).length;
+          return route.fulfill({
+            json: {
+              campaign_id: campaign.id,
+              name: campaign.name,
+              status: campaign.status,
+              scheduled_at: campaign.scheduled_at ?? null,
+              total: ids.length,
+              authorized,
+              excluded: ids.length - authorized,
+            },
+          });
+        }
+        if (body.action === "campaign.prepare") {
+          expect(body.confirmed).toBe(true);
+          expect(body.confirmed_count).toBeGreaterThan(0);
+          const campaign = tables.campaigns.find(
+            (c) => c.id === body.campaign_id,
+          )!;
+          campaign.status = campaign.scheduled_at ? "scheduled" : "queued";
+          return route.fulfill({
+            json: {
+              campaign_id: campaign.id,
+              status: campaign.status,
+              queued: body.confirmed_count,
+            },
+          });
+        }
         if (body.action === "campaign.preview") {
           const ids = body.contacts as string[];
           const total = new Set(ids).size,
@@ -683,8 +722,15 @@ test("campanha salva rascunho persistente e não inicia disparos", async ({
   await expect(
     page.getByRole("cell", { name: "Campanha auditada", exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Ativar envio", exact: true }).click();
+  const activation = page.getByRole("dialog", {
+    name: "Ativar campanha salva",
+  });
   await expect(
-    page.getByRole("button", { name: "Ativar envio", exact: true }),
+    activation.getByText(/A liberação de campanhas não pôde ser confirmada/),
+  ).toBeVisible();
+  await expect(
+    activation.getByRole("button", { name: "Confirmar ativação agora" }),
   ).toBeDisabled();
   expect(calls.filter((c) => c.name === "save_campaign")).toHaveLength(1);
   expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
@@ -1532,4 +1578,90 @@ test("zero autorizações impede Enviar agora e mantém o rascunho disponível",
     }),
   ).toBeVisible();
   expect(calls.some((c) => c.name === "campaign.submit")).toBe(false);
+});
+
+test("Ativar envio de rascunho abre confirmação interna e não depende do confirm nativo", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page, "admin", false, false, true);
+  const id = crypto.randomUUID();
+  tables.campaigns = [
+    {
+      id,
+      organization_id: org,
+      name: "Rascunho para ativação",
+      status: "draft",
+      scheduled_at: null,
+      created_at: new Date().toISOString(),
+    },
+  ];
+  tables.campaign_recipients = [
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      campaign_id: id,
+      contact_id: contact,
+      status: "pending",
+    },
+  ];
+  let native = false;
+  page.on("dialog", async (dialog) => {
+    native = true;
+    await dialog.dismiss();
+  });
+  await page.goto("/campanhas");
+  await page.getByRole("button", { name: "Ativar envio", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Ativar campanha salva", exact: true }),
+  ).toBeVisible();
+  expect(native).toBe(false);
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+  await page
+    .getByRole("button", { name: "Voltar sem ativar", exact: true })
+    .click();
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+  await page.getByRole("button", { name: "Ativar envio", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Confirmar ativação agora", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Ativar envio", exact: true }),
+  ).toHaveCount(0);
+  expect(calls.filter((c) => c.name === "campaign.prepare")).toHaveLength(1);
+});
+
+test("Ativar envio explica zero autorizações e preserva rascunho sem chamada de ativação", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page, "admin", false, false, true);
+  tables.contact_consents = [];
+  const id = crypto.randomUUID();
+  tables.campaigns = [
+    {
+      id,
+      organization_id: org,
+      name: "Rascunho sem consentimento",
+      status: "draft",
+      created_at: new Date().toISOString(),
+    },
+  ];
+  tables.campaign_recipients = [
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      campaign_id: id,
+      contact_id: contact,
+      status: "pending",
+    },
+  ];
+  await page.goto("/campanhas");
+  await page.getByRole("button", { name: "Ativar envio", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Nenhum contato possui autorização registrada",
+  );
+  await expect(
+    page.getByRole("button", { name: "Confirmar ativação agora", exact: true }),
+  ).toBeDisabled();
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+  expect(tables.campaigns[0].status).toBe("draft");
 });

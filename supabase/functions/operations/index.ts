@@ -75,6 +75,7 @@ export async function handler(request: Request) {
         campaigns_enabled:
           env("OUTBOUND_ENABLED") === "true" ||
           env("CAMPAIGNS_ENABLED") === "true",
+        can_manage_campaigns: ["admin", "supervisor"].includes(member.role),
         human_replies_enabled:
           env("OUTBOUND_ENABLED") === "true" ||
           env("HUMAN_REPLIES_ENABLED") === "true",
@@ -445,6 +446,25 @@ export async function handler(request: Request) {
         preview_url: preview.signedUrl,
       });
     }
+    if (action === "campaign.preview_existing") {
+      const id = uuid.parse(input.campaign_id);
+      const userDb = createClient(
+        env("SUPABASE_URL")!,
+        env("SUPABASE_ANON_KEY")!,
+        {
+          global: {
+            headers: { Authorization: request.headers.get("authorization")! },
+          },
+          auth: { persistSession: false, autoRefreshToken: false },
+        },
+      );
+      const { data, error } = await userDb.rpc("campaign_activation_preview", {
+        org,
+        campaign: id,
+      });
+      if (error) throw new SafeError(error.message, 409);
+      return respond(data);
+    }
     if (action === "campaign.prepare") {
       if (
         env("OUTBOUND_ENABLED") !== "true" &&
@@ -457,6 +477,12 @@ export async function handler(request: Request) {
       if (input.confirmed !== true)
         throw new SafeError("Confirme explicitamente o início dos envios.");
       const id = uuid.parse(input.campaign_id);
+      const confirmedCount = z
+        .number()
+        .int()
+        .min(1)
+        .max(5000)
+        .parse(input.confirmed_count);
       const { data: campaign } = await db
         .from("campaigns")
         .select("*,templates(*)")
@@ -503,12 +529,13 @@ export async function handler(request: Request) {
           auth: { persistSession: false, autoRefreshToken: false },
         },
       );
-      const { data, error } = await userDb.rpc("prepare_campaign", {
+      const { data, error } = await userDb.rpc("activate_saved_campaign", {
         org,
         campaign: id,
+        confirmed_count: confirmedCount,
       });
       if (error) throw new SafeError(error.message, 409);
-      return respond({ queued: data });
+      return respond(data);
     }
     if (action === "agent.test") {
       const id = uuid.parse(input.agent_id);
