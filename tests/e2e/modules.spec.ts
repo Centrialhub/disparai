@@ -267,6 +267,105 @@ async function backend(
           );
           return route.fulfill({ json: id });
         }
+        if (name === "import_contact_list") {
+          tables.contact_lists ??= [];
+          tables.contact_list_members ??= [];
+          const previous = tables.contact_lists.find(
+            (l) => l.import_key === body.import_id,
+          );
+          if (previous)
+            return route.fulfill({
+              json: { list_id: previous.id, repeated: true },
+            });
+          const id = crypto.randomUUID();
+          tables.contact_lists.push(
+            row({
+              id,
+              name: body.list_name,
+              source_filename: body.filename,
+              import_key: body.import_id,
+            }),
+          );
+          for (const entry of body.entries as RecordData[]) {
+            let c = tables.contacts.find((c) => c.phone === entry.phone);
+            if (!c) {
+              c = row({ ...entry, source: "lista importada" });
+              tables.contacts.push(c);
+            }
+            if (
+              !tables.contact_list_members.some(
+                (m) => m.list_id === id && m.contact_id === c.id,
+              )
+            )
+              tables.contact_list_members.push(
+                row({ list_id: id, contact_id: c.id }),
+              );
+          }
+          return route.fulfill({
+            json: {
+              list_id: id,
+              total: tables.contact_list_members.filter((m) => m.list_id === id)
+                .length,
+            },
+          });
+        }
+        if (name === "campaign_list_contacts") {
+          const ids = (tables.contact_list_members ?? [])
+            .filter((m) => m.list_id === body.list_id)
+            .map((m) => m.contact_id);
+          return route.fulfill({
+            json: tables.contacts
+              .filter((c) => ids.includes(c.id))
+              .map((c) => ({
+                ...c,
+                authorized: tables.contact_consents.some(
+                  (cc) => cc.contact_id === c.id && !cc.revoked_at,
+                ),
+              })),
+          });
+        }
+        if (name === "contact_audiences") {
+          const table =
+              body.kind === "campaigns" ? "campaigns" : "contact_lists",
+            members =
+              body.kind === "campaigns"
+                ? "campaign_recipients"
+                : "contact_list_members",
+            key = body.kind === "campaigns" ? "campaign_id" : "list_id";
+          return route.fulfill({
+            json: (tables[table] ?? []).map((b) => ({
+              ...b,
+              total: (tables[members] ?? []).filter((m) => m[key] === b.id)
+                .length,
+            })),
+          });
+        }
+        if (name === "audience_contacts") {
+          const members =
+              body.kind === "campaigns"
+                ? "campaign_recipients"
+                : "contact_list_members",
+            key = body.kind === "campaigns" ? "campaign_id" : "list_id";
+          const ids = (tables[members] ?? [])
+            .filter((m) => m[key] === body.audience)
+            .map((m) => m.contact_id);
+          const found = tables.contacts.filter(
+            (c) =>
+              ids.includes(c.id) &&
+              (String(c.name) + String(c.phone))
+                .toLowerCase()
+                .includes(String(body.query_text ?? "").toLowerCase()),
+          );
+          return route.fulfill({
+            json: {
+              total: found.length,
+              rows: found.slice(
+                Number(body.page_number ?? 0) * 100,
+                (Number(body.page_number ?? 0) + 1) * 100,
+              ),
+            },
+          });
+        }
         if (name === "save_campaign") {
           tables.campaigns ??= [];
           const id = crypto.randomUUID();
@@ -280,8 +379,14 @@ async function backend(
               connection_id: body.connection,
               template_id: body.template,
               variables: body.variables_data,
+              audience_list_id: body.audience_list,
             }),
           );
+          tables.campaign_recipients ??= [];
+          for (const cid of body.contacts as string[])
+            tables.campaign_recipients.push(
+              row({ campaign_id: id, contact_id: cid, status: "pending" }),
+            );
           return route.fulfill({ json: id });
         }
         if (name === "report_summary")
@@ -823,4 +928,103 @@ test("chat permite resposta manual com campanhas bloqueadas e impede envio fora 
   await page.getByRole("button", { name: /Contato autorizado/ }).click();
   await expect(field).toBeDisabled();
   await expect(page.getByText(/Janela de 24 horas encerrada/)).toBeVisible();
+});
+
+test("campanha importa sua base, reutiliza contatos e organiza leads por campanha após recarregar", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  tables.contacts.push({
+    id: crypto.randomUUID(),
+    organization_id: org,
+    created_at: new Date().toISOString(),
+    name: "Fora da base",
+    phone: "+5511666666666",
+  });
+  await page.goto("/campanhas/nova");
+  await page.getByLabel("Nome da campanha").fill("Campanha da feira");
+  await page
+    .getByRole("button", {
+      name: "Importar lista para esta campanha",
+      exact: true,
+    })
+    .click();
+  await page.getByLabel("Selecionar planilha").setInputFiles({
+    name: "leads-feira.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "nome,telefone,email\nContato atualizado,+5511999999999,novo@example.com\nLead da feira,+5511888888888,feira@example.com\nRepetido,+5511888888888,feira@example.com",
+    ),
+  });
+  await expect(page.getByLabel("Nome da lista importada")).toHaveValue(
+    "Base · Campanha da feira",
+  );
+  await page
+    .getByRole("button", { name: "Importar contatos válidos", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Leads da base selecionada" }),
+  ).toBeVisible();
+  await expect(page.getByText("2 selecionados", { exact: true })).toBeVisible();
+  await expect(page.getByText("Fora da base", { exact: true })).toHaveCount(0);
+  expect(tables.contacts).toHaveLength(3);
+  expect(tables.contacts.find((c) => c.id === contact)?.name).toBe(
+    "Contato autorizado",
+  );
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Número oficial", exact: true })
+    .selectOption(connection);
+  await page
+    .getByRole("combobox", { name: "Template aprovado", exact: true })
+    .selectOption(template);
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Salvar campanha como rascunho", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Rascunho salvo com sucesso",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(
+    calls.find((c) => c.name === "save_campaign")?.body.audience_list,
+  ).toBe(tables.contact_lists[0].id);
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+  await page.goto("/contatos");
+  await page.getByRole("button", { name: "Campanhas", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Abrir leads de Campanha da feira",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByText("Lead da feira", { exact: true })).toBeVisible();
+  await expect(page.getByText("Fora da base", { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Lead da feira", { exact: true })).toBeVisible();
+  await page.getByPlaceholder("Buscar nesta base").fill("Lead da feira");
+  await expect(
+    page.getByText("Contato autorizado", { exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Listas importadas", exact: true })
+    .click();
+  await page
+    .getByRole("button", {
+      name: "Abrir leads de Base · Campanha da feira",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByText("Lead da feira", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(391);
+  await page.screenshot({
+    path: "test-results/campaign-audience-mobile.png",
+    fullPage: true,
+  });
 });

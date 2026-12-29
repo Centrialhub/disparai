@@ -1,3 +1,4 @@
+import { ImportContacts } from "../components/ImportContacts";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -12,6 +13,7 @@ import {
   Play,
   Trash2,
   Download,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../components/ui/button";
@@ -322,6 +324,12 @@ function CampaignDetail({
           </Badge>
         ))}
       </div>
+      <Link
+        className="text-link mt"
+        to={`/contatos?view=campaigns&audience=${campaign.id}`}
+      >
+        Ver leads desta campanha <ArrowRight size={14} />
+      </Link>
       <p className="notice">
         Envios incertos: {queue.filter((j) => j.status === "uncertain").length}.
         Não são repetidos automaticamente.
@@ -540,6 +548,7 @@ export function CampaignWizard({ org }: { org: string | null }) {
   }
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savedCampaign, setSavedCampaign] = useState("");
   const [tariff, setTariff] = useState<{
     rate: number | null;
     currency: string;
@@ -564,10 +573,48 @@ export function CampaignWizard({ org }: { org: string | null }) {
     };
   }, [org]);
   const navigate = useNavigate();
-  const { rows: contacts } = useRows("contacts", org);
+  const { rows: savedContacts, refresh: refreshContacts } = useRows(
+    "contacts",
+    org,
+  );
+  const [importOpen, setImportOpen] = useState(false);
+  const [audienceId, setAudienceId] = useState("");
+  const [audienceContacts, setAudienceContacts] = useState<Row[]>([]);
+  const [baseBusy, setBaseBusy] = useState(false);
+  const audienceRequest = useRef(0);
+  useEffect(() => {
+    audienceRequest.current++;
+    setAudienceId("");
+    setAudienceContacts([]);
+    setSelected([]);
+    setBaseBusy(false);
+  }, [org]);
+  const contacts = audienceId ? audienceContacts : savedContacts;
+  async function loadAudience(id: string) {
+    const request = ++audienceRequest.current;
+    setSelected([]);
+    setAudienceId("");
+    setAudienceContacts([]);
+    if (!id) {
+      setBaseBusy(false);
+      return;
+    }
+    setBaseBusy(true);
+    try {
+      const rows = await callRpc("campaign_list_contacts", {
+        org,
+        list_id: id,
+      });
+      if (request !== audienceRequest.current) return;
+      setAudienceContacts(rows ?? []);
+      setAudienceId(id);
+      setSelected((rows ?? []).map((r: Row) => r.id));
+    } finally {
+      if (request === audienceRequest.current) setBaseBusy(false);
+    }
+  }
   const { rows: consents } = useRows("contact_consents", org);
-  const { rows: lists } = useRows("contact_lists", org);
-  const { rows: listMembers } = useRows("contact_list_members", org);
+  const { rows: lists, refresh: refreshLists } = useRows("contact_lists", org);
   const { rows: optOuts } = useRows("opt_outs", org);
   const { rows: connections } = useRows("connections", org);
   const { rows: templates } = useRows("templates", org);
@@ -609,14 +656,15 @@ export function CampaignWizard({ org }: { org: string | null }) {
     /\{\{(\d+)\}\}/g,
     (_, n) => variables[n] || `{{${n}}}`,
   );
-  const permitted = selected.filter(
-    (id) =>
-      consents.some((c) => c.contact_id === id && !c.revoked_at) &&
-      !optOuts.some((o) => o.contact_id === id),
+  const permitted = selected.filter((id) =>
+    audienceId
+      ? audienceContacts.some((c) => c.id === id && c.authorized === true)
+      : consents.some((c) => c.contact_id === id && !c.revoked_at) &&
+        !optOuts.some((o) => o.contact_id === id),
   );
   const nextAllowed =
     step === 0
-      ? name.trim().length >= 3 && selected.length > 0
+      ? name.trim().length >= 3 && selected.length > 0 && !baseBusy
       : step === 1
         ? !!current &&
           !unsupportedMedia &&
@@ -633,9 +681,10 @@ export function CampaignWizard({ org }: { org: string | null }) {
         );
       if (scheduled && new Date(scheduled) <= new Date())
         throw new Error("O agendamento deve ser futuro.");
-      const { error } = await supabase.rpc("save_campaign", {
+      const { data, error } = await supabase.rpc("save_campaign", {
         org,
         campaign_name: name,
+        audience_list: audienceId || null,
         connection,
         template,
         contacts: selected,
@@ -644,6 +693,7 @@ export function CampaignWizard({ org }: { org: string | null }) {
         scheduled: scheduled ? new Date(scheduled).toISOString() : null,
       });
       if (error) throw error;
+      setSavedCampaign(String(data));
       setSaved(true);
       setStep(4);
       toast.success("Rascunho salvo. Nenhuma mensagem foi enviada.");
@@ -655,6 +705,18 @@ export function CampaignWizard({ org }: { org: string | null }) {
   }
   return (
     <>
+      <ImportContacts
+        key={org}
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        org={org}
+        existing={savedContacts.map((c) => String(c.phone))}
+        initialName={name.trim() ? `Base · ${name.trim()}` : ""}
+        onSaved={async (result) => {
+          await Promise.all([refreshContacts(), refreshLists()]);
+          await loadAudience(result.list_id);
+        }}
+      />
       <Link to="/campanhas" className="back-link">
         <ArrowLeft size={15} /> Voltar para campanhas
       </Link>
@@ -693,17 +755,34 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   maxLength={120}
                 />
               </Field>
-              <Field label="Adicionar contatos de uma lista">
+              <div className="notice mt">
+                <Upload size={22} />
+                <div>
+                  <b>Importe a base desta campanha</b>
+                  <p>
+                    Envie sua planilha CSV ou XLSX. Ela ficará salva como uma
+                    lista separada em Contatos.
+                  </p>
+                  <Button
+                    variant="outline"
+                    disabled={!org || baseBusy}
+                    onClick={() => setImportOpen(true)}
+                  >
+                    Importar lista para esta campanha
+                  </Button>
+                </div>
+              </div>
+              <Field label="Base de leads da campanha">
                 <select
-                  defaultValue=""
-                  onChange={(e) => {
-                    const ids = listMembers
-                      .filter((m) => m.list_id === e.target.value)
-                      .map((m) => String(m.contact_id));
-                    setSelected([...new Set([...selected, ...ids])]);
-                  }}
+                  value={audienceId}
+                  disabled={baseBusy}
+                  onChange={(e) =>
+                    void loadAudience(e.target.value).catch(notifyError)
+                  }
                 >
-                  <option value="">Selecione uma lista</option>
+                  <option value="">
+                    Selecionar contatos salvos individualmente
+                  </option>
                   {lists.map((l) => (
                     <option key={l.id} value={l.id}>
                       {String(l.name)}
@@ -711,8 +790,22 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   ))}
                 </select>
               </Field>
+              {baseBusy && <Loading />}
+              {audienceId && (
+                <p className="notice">
+                  Base selecionada:{" "}
+                  {String(
+                    lists.find((l) => l.id === audienceId)?.name ??
+                      "lista importada",
+                  )}
+                  . Você está vendo somente os leads desta lista. Desmarque quem
+                  não deve participar.
+                </p>
+              )}
               <div className="panel-head">
-                <h3>Contatos salvos</h3>
+                <h3>
+                  {audienceId ? "Leads da base selecionada" : "Contatos salvos"}
+                </h3>
                 <Link to="/contatos" className="text-link">
                   Cadastrar ou importar <ArrowRight size={14} />
                 </Link>
@@ -879,6 +972,17 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   <dd>{name}</dd>
                 </div>
                 <div>
+                  <dt>Base de leads</dt>
+                  <dd>
+                    {audienceId
+                      ? String(
+                          lists.find((l) => l.id === audienceId)?.name ??
+                            "Lista importada",
+                        )
+                      : "Contatos selecionados individualmente"}
+                  </dd>
+                </div>
+                <div>
                   <dt>Destinatários selecionados</dt>
                   <dd>{selected.length}</dd>
                 </div>
@@ -949,9 +1053,23 @@ export function CampaignWizard({ org }: { org: string | null }) {
               description="Os indicadores serão atualizados por webhooks reais após a ativação do processamento. Nenhuma mensagem foi enviada."
               icon={<Check size={28} />}
               action={
-                <Button onClick={() => navigate("/campanhas")}>
-                  Ver campanhas
-                </Button>
+                <div className="actions">
+                  <Button onClick={() => navigate("/campanhas")}>
+                    Ver campanhas
+                  </Button>
+                  {savedCampaign && (
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        navigate(
+                          `/contatos?view=campaigns&audience=${savedCampaign}`,
+                        )
+                      }
+                    >
+                      Ver leads da campanha
+                    </Button>
+                  )}
+                </div>
               }
             />
           )}

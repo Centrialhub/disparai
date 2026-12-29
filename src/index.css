@@ -2706,3 +2706,20 @@ tbody tr:hover {
   background: var(--background);
   margin-bottom: 10px;
 }
+
+.contact-audiences {
+  min-width: 0;
+}
+.contact-audiences .table-toolbar > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.contact-audiences .actions {
+  flex-wrap: wrap;
+}
+.contact-audiences .search {
+  max-width: 100%;
+}
+.contact-audiences h3 {
+  overflow-wrap: anywhere;
+}

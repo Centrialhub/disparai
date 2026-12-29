@@ -618,6 +618,16 @@ try {
   ]);
   await admin.query(
     readFileSync(
+      new URL("../supabase/tests/audiences.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  ok(
+    "bases de campanha: importação atômica, deduplicação, idempotência, isolamento, pesquisa e vínculo persistente",
+    () => {},
+  );
+  await admin.query(
+    readFileSync(
       new URL("../supabase/tests/operations.sql", import.meta.url),
       "utf8",
     ),
