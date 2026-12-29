@@ -8,6 +8,7 @@ function api({
   otherProject = false,
   installed = false,
   badHealth = false,
+  readOnly = false,
 } = {}) {
   const calls = [];
   let healthCalls = 0;
@@ -30,6 +31,10 @@ function api({
         return Response.json([
           { version: "202612280023" },
           ...(installed ? [{ version: "202612280024" }] : []),
+        ]);
+      if (query.startsWith("select current_user"))
+        return Response.json([
+          { can_create: !readOnly, can_insert: !readOnly },
         ]);
       if (query.startsWith("select decrypted_secret"))
         return Response.json([
@@ -91,7 +96,7 @@ test("chat: aplica somente sua migration e publica worker antes de operations se
     fake.calls.filter(
       (c) =>
         c.url.endsWith("/database/query") &&
-        JSON.parse(c.body).read_only === false,
+        JSON.parse(c.body).query.startsWith("begin;"),
     ).length,
     1,
   );
@@ -111,12 +116,40 @@ test("chat: não repete DDL já aplicado e não ativa operations se worker não 
     fake.calls.some(
       (c) =>
         c.url.endsWith("/database/query") &&
-        JSON.parse(c.body).read_only === false,
+        JSON.parse(c.body).query.startsWith("begin;"),
     ),
     false,
   );
   assert.equal(
     fake.calls.some((c) => c.url.endsWith("slug=operations")),
     false,
+  );
+});
+
+test("chat: token válido somente leitura é identificado antes de Vault, DDL e publicação", async () => {
+  const fake = api({ readOnly: true });
+  await assert.rejects(
+    () => deployChat({ apply: true, token, ...fake }),
+    /só tem leitura no banco/,
+  );
+  assert.equal(
+    fake.calls.some(
+      (c) => c.url.includes("/functions/") || c.url.endsWith("/secrets"),
+    ),
+    false,
+  );
+  assert.equal(
+    fake.calls.some(
+      (c) =>
+        c.url.endsWith("/database/query") &&
+        JSON.parse(c.body).query.includes("decrypted_secret"),
+    ),
+    false,
+  );
+  assert.equal(
+    fake.calls
+      .filter((c) => c.url.endsWith("/database/query"))
+      .every((c) => JSON.parse(c.body).query.startsWith("select")),
+    true,
   );
 });

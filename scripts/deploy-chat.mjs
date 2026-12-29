@@ -57,6 +57,14 @@ export async function deployChat({
     throw new Error(
       "Migrações anteriores do DisparAI precisam estar aplicadas.",
     );
+  const [access] = await query(
+    "select current_user,has_schema_privilege(current_user,'public','create') can_create,has_table_privilege(current_user,'public.messages','insert') can_insert",
+    false,
+  );
+  if (!access?.can_create || !access.can_insert)
+    throw new Error(
+      "O token foi aceito, mas só tem leitura no banco. Habilite Database / SQL em Read and write para o projeto DISPARAI; nenhuma alteração foi aplicada.",
+    );
   const [stored] = await query(
     "select decrypted_secret from vault.decrypted_secrets where name='disparai_worker_token'",
   );
