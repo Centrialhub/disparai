@@ -86,6 +86,7 @@ const nav: {
   to: string;
   label: string;
   icon: typeof LayoutDashboard;
+  group?: string;
 }[] = [
   { to: "/", label: "Visão geral", icon: LayoutDashboard },
   { to: "/conversas", label: "Conversas", icon: MessagesSquare },
@@ -100,6 +101,24 @@ const nav: {
   { to: "/templates", label: "Templates", icon: FileCheck2 },
   { to: "/numeros", label: "Meus números", icon: Radio },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
+  { to: "/automacoes", label: "Automações", icon: Workflow },
+  { to: "/integracoes", label: "Integrações", icon: PlugZap },
+  { to: "/configuracoes", label: "Configurações", icon: Settings },
+];
+const navGroups = [
+  { title: "VISÃO E RESULTADOS", paths: ["/", "/relatorios"] },
+  {
+    title: "CAMPANHAS E AUDIÊNCIA",
+    paths: ["/campanhas", "/contatos", "/templates"],
+  },
+  {
+    title: "ATENDIMENTO E IA",
+    paths: ["/conversas", "/agentes", "/conhecimento"],
+  },
+  {
+    title: "GESTÃO DA OPERAÇÃO",
+    paths: ["/numeros", "/automacoes", "/integracoes", "/configuracoes"],
+  },
 ];
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -253,36 +272,29 @@ export default function App() {
             <ChevronDown size={14} />
           )}
         </div>
-        <div className="nav-label">PRINCIPAL</div>
-        <nav aria-label="Navegação principal">
-          {nav.map((n) => (
-            <NavLink
-              to={n.to}
-              end={n.to === "/"}
-              key={n.to}
-              title={collapsed ? n.label : undefined}
-            >
-              <n.icon size={19} />
-              <span>{n.label}</span>
-            </NavLink>
+        <div className="sidebar-sections">
+          {navGroups.map((group) => (
+            <section className="nav-section" key={group.title}>
+              <div className="nav-label">{group.title}</div>
+              <nav aria-label={group.title}>
+                {group.paths.map((path) => {
+                  const n = nav.find((item) => item.to === path)!;
+                  return (
+                    <NavLink
+                      to={n.to}
+                      end={n.to === "/"}
+                      key={n.to}
+                      title={collapsed ? n.label : undefined}
+                    >
+                      <n.icon size={20} />
+                      <span>{n.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </nav>
+            </section>
           ))}
-        </nav>
-        <div className="nav-divider" />
-        <div className="nav-label">ESPAÇO DE TRABALHO</div>
-        <nav aria-label="Espaço de trabalho">
-          <NavLink to="/integracoes">
-            <PlugZap size={19} />
-            <span>Integrações</span>
-          </NavLink>
-          <NavLink to="/automacoes">
-            <Workflow size={19} />
-            <span>Automações</span>
-          </NavLink>
-          <NavLink to="/configuracoes">
-            <Settings size={19} />
-            <span>Configurações</span>
-          </NavLink>
-        </nav>
+        </div>
         <div className="sidebar-bottom">
           <div className="official-card">
             <span>

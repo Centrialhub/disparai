@@ -714,6 +714,10 @@ async function backend(
         for (const [key, value] of url.searchParams) {
           if (value.startsWith("eq."))
             rows = rows.filter((r) => String(r[key]) === value.slice(3));
+          if (value.startsWith("in.("))
+            rows = rows.filter((r) =>
+              value.slice(4, -1).split(",").includes(String(r[key])),
+            );
         }
         const data =
           url.searchParams.get("select") === "settings"
@@ -723,6 +727,7 @@ async function backend(
           json: data,
           headers: {
             "content-range": `0-${Math.max(0, rows.length - 1)}/${rows.length}`,
+            "access-control-expose-headers": "content-range",
           },
         });
       }
@@ -2222,4 +2227,169 @@ test("nova campanha confirma somente destinatários selecionados com uma declara
   expect(
     calls.some((c) => ["campaign.submit", "campaign.prepare"].includes(c.name)),
   ).toBe(false);
+});
+
+test("visão geral mostra estados reais com destaque, atualiza os cards e organiza a navegação", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  const id = crypto.randomUUID();
+  tables.campaigns = [
+    {
+      id,
+      organization_id: org,
+      name: "Campanha de demonstração do teste",
+      status: "running",
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      name: "Campanha programada do teste",
+      status: "scheduled",
+      created_at: new Date().toISOString(),
+    },
+  ];
+  tables.campaign_recipients = [
+    "sent",
+    "delivered",
+    "read",
+    "failed",
+    "responded",
+  ].map((status) => ({
+    id: crypto.randomUUID(),
+    organization_id: org,
+    campaign_id: id,
+    contact_id: contact,
+    status,
+  }));
+  tables.message_queue = ["pending", "pending", "leased", "uncertain"].map(
+    (status) => ({
+      id: crypto.randomUUID(),
+      organization_id: org,
+      campaign_id: id,
+      status,
+    }),
+  );
+  await page.route("**/rest/v1/contacts?**", async (route) => {
+    if (route.request().method() === "HEAD")
+      return route.fulfill({
+        status: 200,
+        body: "",
+        headers: {
+          "content-range": "0-0/12050",
+          "access-control-expose-headers": "content-range",
+        },
+      });
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 1600, height: 1150 });
+  await page.goto("/");
+  await expect(page.locator(".dispatch-hero .highlight-number")).toHaveText(
+    "2",
+  );
+  await expect(
+    page
+      .locator(".stat-card")
+      .filter({ hasText: "Contatos na base" })
+      .locator("strong"),
+  ).toHaveText("12.050");
+  await expect(
+    page.locator(".delivery-highlight .highlight-number"),
+  ).toHaveText("3");
+  await expect(page.locator(".delivery-ring")).toHaveText("60%");
+  const pending = page.locator(".diagnostic-card").filter({
+    has: page.getByRole("heading", { name: "Na fila", exact: true }),
+  });
+  await expect(pending.locator("strong")).toHaveText("2");
+  await expect(
+    page.getByRole("navigation", { name: "CAMPANHAS E AUDIÊNCIA" }),
+  ).toBeVisible();
+  const menu = page
+    .getByRole("navigation", { name: "CAMPANHAS E AUDIÊNCIA" })
+    .getByRole("link", { name: "Campanhas", exact: true });
+  expect(
+    await menu.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)),
+  ).toBeGreaterThanOrEqual(14);
+  await page.screenshot({
+    path: "test-results/dashboard-operation-desktop.png",
+    fullPage: true,
+  });
+  tables.message_queue.push({
+    id: crypto.randomUUID(),
+    organization_id: org,
+    status: "pending",
+  });
+  await page.getByRole("button", { name: "Atualizar visão geral" }).click();
+  await expect(pending.locator("strong")).toHaveText("3");
+  await page.getByRole("button", { name: "Ativar tema escuro" }).click();
+  await page.screenshot({
+    path: "test-results/dashboard-operation-dark.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".diagnostic-grid")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(390);
+  const overflow = await page.evaluate(() => ({
+    width: window.innerWidth,
+    scroll: document.documentElement.scrollWidth,
+    elements: [...document.querySelectorAll("main *,header *,footer *")]
+      .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1)
+      .slice(0, 12)
+      .map((e) => ({
+        tag: e.tagName,
+        cls: e.className,
+        right: e.getBoundingClientRect().right,
+        width: e.getBoundingClientRect().width,
+      })),
+  }));
+  await page.screenshot({
+    path: "test-results/dashboard-mobile-debug.png",
+    fullPage: true,
+  });
+  expect(overflow.scroll, JSON.stringify(overflow)).toBeLessThanOrEqual(
+    overflow.width,
+  );
+  await page.screenshot({
+    path: "test-results/dashboard-operation-mobile.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Abrir menu" }).click();
+  await page
+    .getByRole("navigation", { name: "ATENDIMENTO E IA" })
+    .getByRole("link", { name: "Conversas", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Conversas", exact: true }),
+  ).toBeVisible();
+  expect(
+    calls.some((c) => ["campaign.prepare", "campaign.submit"].includes(c.name)),
+  ).toBe(false);
+});
+
+test("visão geral mostra indisponibilidade sem inventar zeros quando uma contagem falha", async ({
+  page,
+}) => {
+  await backend(page);
+  await page.route("**/rest/v1/message_queue?**", (route) =>
+    route.fulfill({
+      status: 403,
+      json: { message: "Sem permissão para a fila" },
+    }),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText(
+    "Não foi possível atualizar os indicadores",
+  );
+  await expect(page.locator(".stat-card > strong")).toHaveText([
+    "—",
+    "—",
+    "—",
+    "—",
+  ]);
+  await expect(page.locator(".dispatch-hero .highlight-number")).toHaveText(
+    "—",
+  );
 });

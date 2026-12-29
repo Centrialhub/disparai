@@ -6,7 +6,7 @@ A versão anterior tinha cinco rotas ilustrativas e salvava campanhas apenas com
 
 ## Inventário e método
 
-O inventário está em [audit/controls.json](audit/controls.json) e pode ser regenerado com `npm run audit:controls`. A análise percorre elementos Button/button, formulários e links nos componentes TSX, registrando arquivo, linha, ação, destino e condição de bloqueio. O inventário contém 176 elementos estruturais: inclui controles reutilizados e botões renderizados por linha; não representa 176 cenários externos homologados.
+O inventário está em [audit/controls.json](audit/controls.json) e pode ser regenerado com `npm run audit:controls`. A análise percorre elementos Button/button, formulários e links nos componentes TSX, registrando arquivo, linha, ação, destino e condição de bloqueio. O inventário contém 177 elementos estruturais: inclui controles reutilizados e botões renderizados por linha; não representa 177 cenários externos homologados.
 
 Os controles foram examinados no código, suas rotas foram visitadas com Playwright e os fluxos críticos foram exercitados com API simulada. Regras de acesso, persistência, concorrência e idempotência foram verificadas separadamente em PostgreSQL real. A verificação remota usa transações com ROLLBACK; os dados e usuários de teste não permanecem no projeto.
 
@@ -62,7 +62,7 @@ npm run test:e2e
 npm run audit:controls
 ```
 
-A suíte cobre 50 testes Vitest, 21 testes de orquestração, 34 testes Deno (incluindo os parsers), 55 verificações agrupadas de PostgreSQL e 40 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
+A suíte cobre 50 testes Vitest, 21 testes de orquestração, 34 testes Deno (incluindo os parsers), 55 verificações agrupadas de PostgreSQL e 42 testes Playwright. As verificações de PostgreSQL incluem sessões independentes para concorrência, além das asserções adicionais do fluxo operacional. Testes de browser utilizam APIs simuladas para não enviar mensagens, e-mails ou consumir IA; não são apresentados como homologação externa.
 
 Os testes Playwright verificam todas as rotas, cadastro/empresa/contato, importação CSV e XLSX, persistência por recarga de agentes e conhecimento, transferência humana, observações, campanha sem disparo, CRUD de automações, bloqueio de atendente e responsividade dos novos módulos a 390 px. O build sem variáveis de publicação também é testado, incluindo falha de configuração e nova tentativa.
 
@@ -101,3 +101,11 @@ Rascunhos oferecem “Adicionar número à campanha” nos detalhes e em Contato
 Campanhas salvas oferecem “Confirmar autorização de todos os destinatários” nos detalhes, na revisão da ativação e na visualização de leads. A criação da campanha oferece a mesma ação para a seleção atual, inclusive quando os contatos foram escolhidos individualmente sem lista importada. Uma caixa inicialmente desmarcada registra a declaração do operador de que a autorização foi obtida anteriormente; informar a origem é opcional. Não exige formulário individual nem afirma verificação externa da declaração.
 
 O backend registra usuário e data, verifica empresa e perfil, processa até 5.000 destinatários sem depender da paginação e preserva descadastros e revogações. Na confirmação de uma seleção, contatos fora dela não são alterados. Repetições não duplicam registros; confirmação de rascunho com destinatários alterados exige nova revisão. A ação não ativa campanhas e não cria fila. A revisão da ativação é atualizada antes de permitir a confirmação separada do envio.
+
+### Visão geral e navegação com hierarquia visual
+
+A identidade verde foi preservada. O painel apresenta três cards de destaque (campanhas em operação, entregas confirmadas e falhas), seis diagnósticos com nomes e cores de estado, campanhas recentes com proporção de entrega e blocos de atendimento e conexões. Os totais de campanhas, mensagens, contatos e conversas permanecem disponíveis. Tipografia, formulários e botões foram ampliados; o menu lateral foi organizado em Visão e resultados, Campanhas e audiência, Atendimento e IA e Gestão da operação.
+
+Todos os números vêm das APIs autenticadas existentes, com filtro explícito por empresa. Contagens usam HEAD com count=exact, sem descarregar históricos nem aplicar o limite de paginação aos indicadores. As consultas são limitadas a cinco simultâneas. Há atualização manual e automática a cada 30 segundos enquanto a aba está visível. Não são introduzidas migrations nem alterados controles de envio. Falha de consulta exibe indisponibilidade e traços, sem simular zeros.
+
+Playwright verifica uma contagem de 12.050 contatos recebida pelo cabeçalho de contagem, distinção entre fila e entrega, atualização dos cards, cores/legendas, categorias de navegação, texto da sidebar com ao menos 14 px, temas e ausência de rolagem horizontal a 390 px. Capturas de inspeção usam dados exclusivos da API simulada e não são apresentadas como resultados reais de campanhas.
