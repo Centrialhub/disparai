@@ -154,6 +154,7 @@ export function formValues(e: FormEvent<HTMLFormElement>) {
   >;
 }
 export const statusLabel: Record<string, string> = {
+  skipped: "Sem autorização",
   draft: "Rascunho",
   queued: "Na fila",
   scheduled: "Agendada",

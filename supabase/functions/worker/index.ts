@@ -15,6 +15,8 @@ export async function handler(request: Request) {
     return Response.json({ error: "Não autorizado" }, { status: 401 });
   const body = await request.json().catch(() => ({}));
   const outboundEnabled = env("OUTBOUND_ENABLED") === "true";
+  const campaignsEnabled =
+    outboundEnabled || env("CAMPAIGNS_ENABLED") === "true";
   const humanRepliesEnabled =
     outboundEnabled || env("HUMAN_REPLIES_ENABLED") === "true";
   if (body?.mode === "health")
@@ -22,9 +24,10 @@ export async function handler(request: Request) {
       healthy: true,
       outbound_enabled: outboundEnabled,
       human_replies_enabled: humanRepliesEnabled,
+      campaigns_enabled: campaignsEnabled,
     });
   // Fail closed during installation/audit. Never sends just because a function was deployed.
-  if (!outboundEnabled && !humanRepliesEnabled)
+  if (!outboundEnabled && !humanRepliesEnabled && !campaignsEnabled)
     return Response.json({
       blocked: true,
       reason: "OUTBOUND_ENABLED não autorizado",
@@ -35,9 +38,15 @@ export async function handler(request: Request) {
     return Response.json({ busy: true });
   let processed = 0;
   try {
-    for (const queueKind of outboundEnabled
-      ? ["reply", "campaign"]
-      : ["human_reply"])
+    const queues = [
+      ...(outboundEnabled
+        ? ["reply"]
+        : humanRepliesEnabled
+          ? ["human_reply"]
+          : []),
+      ...(campaignsEnabled ? ["campaign"] : []),
+    ];
+    for (const queueKind of queues)
       for (let i = 0; i < 2; i++) {
         const kind = queueKind === "campaign" ? "campaign" : "reply";
         const job = await rpc(db, "claim_delivery_owned", {

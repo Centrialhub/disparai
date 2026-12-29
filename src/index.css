@@ -2796,3 +2796,15 @@ tbody tr:hover {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.campaign-delivery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+@media (max-width: 600px) {
+  .campaign-delivery-actions > .btn {
+    width: 100%;
+  }
+}

@@ -19,6 +19,7 @@ function context() {
     "WORKER_SECRET",
     "OUTBOUND_ENABLED",
     "HUMAN_REPLIES_ENABLED",
+    "CAMPAIGNS_ENABLED",
     "META_APP_SECRET",
     "META_VERIFY_TOKEN",
   ];
@@ -29,6 +30,7 @@ function context() {
   Deno.env.set("WORKER_SECRET", "worker-unit-placeholder");
   Deno.env.set("OUTBOUND_ENABLED", "false");
   Deno.env.set("HUMAN_REPLIES_ENABLED", "false");
+  Deno.env.set("CAMPAIGNS_ENABLED", "false");
   Deno.env.set("META_APP_SECRET", "meta-unit-placeholder");
   Deno.env.set("META_VERIFY_TOKEN", "verify-unit-placeholder");
   const original = globalThis.fetch;
@@ -525,6 +527,92 @@ Deno.test(
             c.body.kind === "reply",
         ),
       );
+    } finally {
+      c.restore();
+    }
+  },
+);
+
+Deno.test(
+  "worker: campanha liberada isoladamente não reserva resposta humana nem gera IA",
+  async () => {
+    const c = context();
+    const calls: { name: string; body: Record<string, unknown> }[] = [];
+    try {
+      Deno.env.set("CAMPAIGNS_ENABLED", "true");
+      globalThis.fetch = async (input, init) => {
+        const url =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url,
+          name = url.split("/").pop()!,
+          body = JSON.parse(String(init?.body ?? "{}"));
+        calls.push({ name, body });
+        if (name === "worker_acquire_token") return Response.json(true);
+        if (name === "claim_delivery_owned") {
+          assert(body.kind === "campaign");
+          return Response.json(null);
+        }
+        if (name === "worker_release_token") return Response.json(null);
+        throw new Error("Unexpected call");
+      };
+      const response = await worker(
+        new Request("https://example.test", {
+          method: "POST",
+          headers: { Authorization: "Bearer worker-unit-placeholder" },
+        }),
+      );
+      assert((await response.json()).processed === 0);
+      assert(
+        !calls.some(
+          (c) =>
+            c.name === "claim_ai_owned" ||
+            c.body.kind === "reply" ||
+            c.body.kind === "human_reply",
+        ),
+      );
+    } finally {
+      c.restore();
+    }
+  },
+);
+
+Deno.test(
+  "operations: até 5.000 IDs de campanha cabem na requisição sem ampliar outros endpoints",
+  async () => {
+    const c = context();
+    try {
+      const ids = Array.from(
+        { length: 1500 },
+        () => "11111111-1111-4111-8111-111111111111",
+      );
+      const allowedSize = await operations(
+        new Request("https://example.test", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "campaign.preview",
+            organization_id: "11111111-1111-4111-8111-111111111111",
+            contacts: ids,
+          }),
+        }),
+      );
+      assert(allowedSize.status === 401);
+      await allowedSize.body?.cancel();
+      const refusedSize = await operations(
+        new Request("https://example.test", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "readiness",
+            organization_id: "11111111-1111-4111-8111-111111111111",
+            contacts: ids,
+          }),
+        }),
+      );
+      assert(refusedSize.status === 413);
+      await refusedSize.body?.cancel();
+      assert(c.calls() === 0);
     } finally {
       c.restore();
     }

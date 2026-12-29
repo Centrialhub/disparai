@@ -27,9 +27,14 @@ export async function handler(request: Request) {
     return respond({ error: "Método inválido." }, 405);
   try {
     const raw = await request.text();
-    if (raw.length > 40000)
+    if (raw.length > 1048576)
       throw new SafeError("Requisição muito grande.", 413);
     const input = JSON.parse(raw);
+    if (
+      raw.length > 40000 &&
+      !["campaign.preview", "campaign.submit"].includes(input?.action)
+    )
+      throw new SafeError("Requisição muito grande.", 413);
     const org = uuid.parse(input.organization_id);
     const db = database();
     const member = await authenticated(request, db, org);
@@ -67,6 +72,9 @@ export async function handler(request: Request) {
         },
         credential_management: "backend_only",
         outbound_enabled: env("OUTBOUND_ENABLED") === "true",
+        campaigns_enabled:
+          env("OUTBOUND_ENABLED") === "true" ||
+          env("CAMPAIGNS_ENABLED") === "true",
         human_replies_enabled:
           env("OUTBOUND_ENABLED") === "true" ||
           env("HUMAN_REPLIES_ENABLED") === "true",
@@ -288,6 +296,128 @@ export async function handler(request: Request) {
       await saveCredentials(db, org, "meta:" + connection.id, config);
       return respond({ saved: true });
     }
+    if (action === "campaign.preview" || action === "campaign.submit") {
+      const userDb = createClient(
+        env("SUPABASE_URL")!,
+        env("SUPABASE_ANON_KEY")!,
+        {
+          global: {
+            headers: { Authorization: request.headers.get("authorization")! },
+          },
+          auth: { persistSession: false, autoRefreshToken: false },
+        },
+      );
+      if (action === "campaign.preview") {
+        const contacts = z.array(uuid).min(1).max(5000).parse(input.contacts);
+        const { data, error } = await userDb.rpc("campaign_audience_summary", {
+          org,
+          contacts,
+        });
+        if (error) throw new SafeError(error.message, 409);
+        return respond(data);
+      }
+      if (
+        env("OUTBOUND_ENABLED") !== "true" &&
+        env("CAMPAIGNS_ENABLED") !== "true"
+      )
+        throw new SafeError(
+          "O envio de campanhas ainda não foi liberado no backend.",
+          503,
+        );
+      const data = z
+        .object({
+          request_id: uuid,
+          delivery_mode: z.enum(["now", "schedule"]),
+          confirmed: z.literal(true),
+          confirmed_count: z.number().int().min(1).max(5000),
+          configuration: z
+            .object({
+              campaign_name: z.string().trim().min(3).max(120),
+              connection: uuid,
+              template: uuid,
+              contacts: z.array(uuid).min(1).max(5000),
+              variables_data: z.record(z.string(), z.string().max(2048)),
+              scheduled: z.string().nullable(),
+              agent: uuid.nullable(),
+              audience_list: uuid.nullable(),
+            })
+            .strict(),
+        })
+        .parse(input);
+      const config = data.configuration;
+      if (
+        data.delivery_mode === "schedule" &&
+        (!config.scheduled ||
+          !Number.isFinite(Date.parse(config.scheduled)) ||
+          Date.parse(config.scheduled) <= Date.now())
+      )
+        throw new SafeError(
+          "Informe uma data e um horário futuros para agendar.",
+        );
+      if (data.delivery_mode === "now") config.scheduled = null;
+      const { data: template, error: templateError } = await db
+        .from("templates")
+        .select("*")
+        .eq("organization_id", org)
+        .eq("connection_id", config.connection)
+        .eq("id", config.template)
+        .single();
+      if (templateError || template?.status !== "APPROVED")
+        throw new SafeError(
+          "Selecione um template aprovado para o número da campanha.",
+        );
+      templatePayload(
+        template,
+        await campaignVariables(
+          db,
+          org,
+          config.connection,
+          template,
+          config.variables_data,
+        ),
+        "5511999999999",
+      );
+      const meta = await credentials<{ phone_number_id: string }>(
+        db,
+        org,
+        "meta:" + config.connection,
+      );
+      const { data: connection } = await db
+        .from("connections")
+        .select("status,phone_number_id")
+        .eq("organization_id", org)
+        .eq("id", config.connection)
+        .single();
+      if (
+        connection?.status !== "open" ||
+        !connection.phone_number_id ||
+        connection.phone_number_id !== meta.phone_number_id
+      )
+        throw new SafeError(
+          "O número oficial precisa ter uma conexão Meta verificada.",
+        );
+      await graphVersion(db, org);
+      if (
+        !(await rpc(db, "load_integration_secret", {
+          org,
+          secret_kind: "meta_app",
+        })) &&
+        !env("META_APP_SECRET")
+      )
+        throw new SafeError(
+          "Configure o webhook Meta antes de ativar a campanha.",
+          503,
+        );
+      const { data: result, error } = await userDb.rpc("submit_campaign", {
+        org,
+        request_id: data.request_id,
+        configuration: config,
+        delivery_mode: data.delivery_mode,
+        confirmed_count: data.confirmed_count,
+      });
+      if (error) throw new SafeError(error.message, 409);
+      return respond(result);
+    }
     if (action === "media.prepare") {
       const data = z
         .object({ connection_id: uuid, storage_path: z.string().max(240) })
@@ -316,7 +446,10 @@ export async function handler(request: Request) {
       });
     }
     if (action === "campaign.prepare") {
-      if (env("OUTBOUND_ENABLED") !== "true")
+      if (
+        env("OUTBOUND_ENABLED") !== "true" &&
+        env("CAMPAIGNS_ENABLED") !== "true"
+      )
         throw new SafeError(
           "Envios estão bloqueados no backend. Configure Meta, webhook e agendador e autorize OUTBOUND_ENABLED antes de ativar campanhas.",
           503,

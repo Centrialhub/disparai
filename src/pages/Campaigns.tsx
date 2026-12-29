@@ -49,7 +49,10 @@ export function Campaigns({ org }: { org: string | null }) {
     if (org)
       void operations("readiness", { organization_id: org })
         .then((r) => {
-          if (live) setEnabled(r.outbound_enabled);
+          if (live)
+            setEnabled(
+              r.campaigns_enabled === true || r.outbound_enabled === true,
+            );
         })
         .catch(() => {});
     return () => {
@@ -261,7 +264,7 @@ export function Campaigns({ org }: { org: string | null }) {
         <span>
           {enabled
             ? "Envios habilitados no backend. Cada campanha exige ativação explícita; a fila respeita consentimento, agendamento e pausas."
-            : "Envios bloqueados no backend. Configure Meta, webhook e agendador antes de autorizar OUTBOUND_ENABLED. Rascunhos e relatórios continuam disponíveis."}
+            : "Envios bloqueados no backend. Configure Meta, webhook e agendador para liberar campanhas. Rascunhos e relatórios continuam disponíveis."}
         </span>
       </div>
       <Dialog
@@ -319,6 +322,7 @@ function CampaignDetail({
           "responded",
           "failed",
           "opted_out",
+          "skipped",
         ].map((s) => (
           <Badge key={s}>
             {statusLabel[s] ?? s}:{" "}
@@ -464,6 +468,24 @@ function CampaignDetail({
     </>
   );
 }
+type DeliveryConfiguration = {
+  campaign_name: string;
+  connection: string;
+  template: string;
+  contacts: string[];
+  variables_data: Record<string, string>;
+  scheduled: string | null;
+  agent: string | null;
+  audience_list: string | null;
+};
+type DeliveryResult = {
+  campaign_id: string;
+  queued: number;
+  excluded: number;
+  status: string;
+  scheduled_at: string | null;
+  mode: "now" | "schedule";
+};
 export function CampaignWizard({ org }: { org: string | null }) {
   const canEditList = useManager(org);
   const [step, setStep] = useState(0);
@@ -552,6 +574,41 @@ export function CampaignWizard({ org }: { org: string | null }) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [savedCampaign, setSavedCampaign] = useState("");
+  const [sendReady, setSendReady] = useState<boolean | null>(null);
+  const [actionError, setActionError] = useState("");
+  const [deliveryResult, setDeliveryResult] = useState<DeliveryResult | null>(
+    null,
+  );
+  const [confirmation, setConfirmation] = useState<{
+    mode: "now" | "schedule";
+    configuration: DeliveryConfiguration;
+    summary: { authorized: number; excluded: number; total: number };
+  } | null>(null);
+  const submission = useRef({ signature: "", id: crypto.randomUUID() });
+  useEffect(() => {
+    let active = true;
+    setSendReady(null);
+    if (org)
+      void operations("readiness", { organization_id: org })
+        .then((r) => {
+          if (active)
+            setSendReady(
+              r.campaigns_enabled === true || r.outbound_enabled === true,
+            );
+        })
+        .catch(() => {
+          if (active) {
+            setSendReady(false);
+            setActionError(
+              "Não foi possível verificar a liberação de campanhas. Atualize a página.",
+            );
+          }
+        });
+    return () => {
+      active = false;
+    };
+  }, [org]);
+
   const [tariff, setTariff] = useState<{
     rate: number | null;
     currency: string;
@@ -691,7 +748,95 @@ export function CampaignWizard({ org }: { org: string | null }) {
           (!needsImage || !!variables.HEADER_MEDIA_ASSET) &&
           placeholders.every((k) => variables[k]?.trim())
         : true;
+  function deliveryConfiguration(
+    mode: "now" | "schedule",
+  ): DeliveryConfiguration {
+    return {
+      campaign_name: name.trim(),
+      connection,
+      template,
+      contacts: [...selected],
+      variables_data: { ...variables },
+      scheduled:
+        mode === "schedule" && scheduled
+          ? new Date(scheduled).toISOString()
+          : null,
+      agent: agent || null,
+      audience_list: audienceId || null,
+    };
+  }
+  async function reviewDelivery(mode: "now" | "schedule") {
+    setActionError("");
+    if (
+      mode === "schedule" &&
+      (!scheduled ||
+        !Number.isFinite(new Date(scheduled).getTime()) ||
+        new Date(scheduled).getTime() <= Date.now())
+    ) {
+      setActionError("Escolha uma data e um horário futuros para agendar.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const configuration = deliveryConfiguration(mode);
+      const summary = await operations("campaign.preview", {
+        organization_id: org,
+        contacts: configuration.contacts,
+      });
+      setConfirmation({ mode, configuration, summary });
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "Não foi possível revisar o envio.";
+      setActionError(message);
+      notifyError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function confirmDelivery() {
+    if (!confirmation) return;
+    const snapshot = confirmation;
+    const signature = JSON.stringify({
+      mode: snapshot.mode,
+      configuration: snapshot.configuration,
+    });
+    if (submission.current.signature !== signature)
+      submission.current = { signature, id: crypto.randomUUID() };
+    setBusy(true);
+    setActionError("");
+    try {
+      const result = (await operations("campaign.submit", {
+        organization_id: org,
+        request_id: submission.current.id,
+        delivery_mode: snapshot.mode,
+        configuration: snapshot.configuration,
+        confirmed: true,
+        confirmed_count: snapshot.summary.authorized,
+      })) as DeliveryResult;
+      setDeliveryResult(result);
+      setSaved(false);
+      setSavedCampaign(result.campaign_id);
+      setConfirmation(null);
+      setStep(4);
+      toast.success(
+        result.mode === "schedule"
+          ? "Campanha agendada."
+          : "Campanha adicionada à fila de envio.",
+      );
+    } catch (e) {
+      const message =
+        e instanceof Error
+          ? e.message
+          : "Não foi possível confirmar a campanha. Confira o estado antes de repetir.";
+      setActionError(message);
+      setConfirmation(null);
+      notifyError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save() {
+    setActionError("");
     setBusy(true);
     try {
       if (!supabase || !org)
@@ -724,6 +869,70 @@ export function CampaignWizard({ org }: { org: string | null }) {
   }
   return (
     <>
+      <Dialog
+        open={!!confirmation}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmation(null);
+        }}
+        title={
+          confirmation?.mode === "schedule"
+            ? "Confirmar agendamento"
+            : "Confirmar envio agora"
+        }
+        description="Confira os destinatários antes de autorizar esta campanha."
+      >
+        {confirmation && (
+          <>
+            <p>
+              <b>{confirmation.summary.authorized} contatos autorizados</b>{" "}
+              receberão a campanha. {confirmation.summary.excluded} ficarão de
+              fora por falta de autorização ou descadastro.
+            </p>
+            <p>
+              <b>Campanha:</b> {confirmation.configuration.campaign_name}
+            </p>
+            {confirmation.mode === "schedule" && (
+              <p>
+                <b>Horário:</b>{" "}
+                {new Date(confirmation.configuration.scheduled!).toLocaleString(
+                  "pt-BR",
+                  { timeZoneName: "short" },
+                )}
+              </p>
+            )}
+            {confirmation.summary.authorized === 0 && (
+              <p className="notice error" role="alert">
+                Nenhum destinatário autorizado. Registre o consentimento dos
+                contatos para enviar, ou salve a campanha como rascunho.
+              </p>
+            )}
+            <p className="muted">
+              O envio depende da aceitação da Meta. Entrar na fila não confirma
+              entrega. Não há repetição automática de envios com resultado
+              incerto.
+            </p>
+            <div className="actions list-edit-actions">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => setConfirmation(null)}
+              >
+                Voltar à revisão
+              </Button>
+              <Button
+                disabled={busy || confirmation.summary.authorized === 0}
+                onClick={() => void confirmDelivery()}
+              >
+                {busy
+                  ? "Confirmando…"
+                  : confirmation.mode === "schedule"
+                    ? "Confirmar agendamento"
+                    : "Confirmar envio agora"}
+              </Button>
+            </div>
+          </>
+        )}
+      </Dialog>
       <ImportContacts
         key={org}
         open={importOpen}
@@ -1112,36 +1321,83 @@ export function CampaignWizard({ org }: { org: string | null }) {
           )}
           {step === 3 && (
             <>
-              <h2>Planeje o próximo passo</h2>
+              <h2>Como deseja enviar esta campanha?</h2>
               <p className="muted">
-                Salve o rascunho para revisão. Depois, ative os envios na lista
-                de campanhas quando a integração estiver pronta.
+                Envie agora, escolha um horário ou guarde o rascunho para
+                continuar depois.
               </p>
-              <Field label="Agendamento desejado (opcional)">
+              {actionError && (
+                <p className="notice error" role="alert">
+                  {actionError}
+                </p>
+              )}
+              <Field label="Data e horário do envio">
                 <input
                   type="datetime-local"
                   value={scheduled}
                   onChange={(e) => setScheduled(e.target.value)}
+                  disabled={busy}
                 />
               </Field>
-              <div className="notice">
-                <Clock size={18} />
-                <span>
-                  O agendamento fica registrado no rascunho e não inicia
-                  disparos.
-                </span>
+              <p className="muted">
+                Horário local:{" "}
+                {Intl.DateTimeFormat().resolvedOptions().timeZone}. O
+                agendamento será convertido para o horário do servidor.
+              </p>
+              {sendReady !== true && (
+                <p className="notice">
+                  {sendReady === null
+                    ? "Verificando a disponibilidade de envio…"
+                    : "O envio de campanhas aguarda liberação administrativa. Você pode salvar o rascunho."}
+                </p>
+              )}
+              <div className="campaign-delivery-actions">
+                <Button
+                  disabled={busy || !org || !canEditList || sendReady !== true}
+                  onClick={() => void reviewDelivery("now")}
+                >
+                  <Send size={16} />
+                  Enviar agora
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy || !org || !canEditList || sendReady !== true}
+                  onClick={() => void reviewDelivery("schedule")}
+                >
+                  <Clock size={16} />
+                  Agendar envio
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy || !org}
+                  onClick={() => void save()}
+                >
+                  {busy ? "Aguarde…" : "Salvar campanha como rascunho"}
+                </Button>
               </div>
-              <Button disabled={busy || !org} onClick={() => void save()}>
-                {busy ? "Salvando..." : "Salvar campanha como rascunho"}
-              </Button>
+              <p className="notice">
+                Enviar agora e agendar exigem confirmação. Somente contatos com
+                autorização registrada entram na fila. Salvar como rascunho não
+                inicia envios.
+              </p>
             </>
           )}
           {step === 4 && (
             <Empty
               title={
-                saved ? "Rascunho salvo com sucesso" : "Nenhum envio realizado"
+                deliveryResult
+                  ? deliveryResult.status === "scheduled"
+                    ? "Campanha agendada"
+                    : "Campanha na fila de envio"
+                  : saved
+                    ? "Rascunho salvo com sucesso"
+                    : "Nenhum envio realizado"
               }
-              description="Os indicadores serão atualizados por webhooks reais após a ativação do processamento. Nenhuma mensagem foi enviada."
+              description={
+                deliveryResult
+                  ? `${deliveryResult.queued} destinatários na fila e ${deliveryResult.excluded} fora do envio.${deliveryResult.scheduled_at ? ` Agendada para ${new Date(deliveryResult.scheduled_at).toLocaleString("pt-BR")}.` : ""} A entrega será atualizada pelos retornos da Meta.`
+                  : "Rascunho salvo para revisão. Nenhuma mensagem foi enviada."
+              }
               icon={<Check size={28} />}
               action={
                 <div className="actions">

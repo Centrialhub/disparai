@@ -636,6 +636,16 @@ try {
     "operações: fila, agendamento, idempotência, IA pausada, conhecimento e relatórios",
     () => {},
   );
+  await admin.query(
+    readFileSync(
+      new URL("../supabase/tests/campaign_submission.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  ok(
+    "ativação de campanha: confirmação, idempotência, exclusão sem consentimento e execução somente no horário",
+    () => {},
+  );
   const mergeOrg = randomUUID(),
     mergeList = randomUUID(),
     mergeRequest = randomUUID();

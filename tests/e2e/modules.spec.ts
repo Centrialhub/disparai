@@ -11,6 +11,7 @@ async function backend(
   role = "admin",
   empty = false,
   humanReplies = false,
+  campaignsEnabled = false,
 ) {
   const userData = {
     id: user,
@@ -142,6 +143,7 @@ async function backend(
                 read_only: true,
               },
               outbound_enabled: false,
+              campaigns_enabled: campaignsEnabled,
               human_replies_enabled: humanReplies,
               webhook_configured: false,
               graph_version_configured: false,
@@ -149,6 +151,49 @@ async function backend(
               webhook_url: "https://example.test/webhook",
             },
           });
+        if (body.action === "campaign.preview") {
+          const ids = body.contacts as string[];
+          const total = new Set(ids).size,
+            authorized = ids.filter(
+              (id) =>
+                tables.contact_consents.some(
+                  (c) => c.contact_id === id && !c.revoked_at,
+                ) && !(tables.opt_outs ?? []).some((o) => o.contact_id === id),
+            ).length;
+          return route.fulfill({
+            json: { total, authorized, excluded: total - authorized },
+          });
+        }
+        if (body.action === "campaign.submit") {
+          expect(body.confirmed).toBe(true);
+          const config = body.configuration as RecordData,
+            id = crypto.randomUUID();
+          tables.campaigns ??= [];
+          tables.campaigns.push(
+            row({
+              ...config,
+              id,
+              name: config.campaign_name,
+              status:
+                body.delivery_mode === "schedule" ? "scheduled" : "queued",
+              scheduled_at: config.scheduled,
+            }),
+          );
+          return route.fulfill({
+            json: {
+              campaign_id: id,
+              queued: body.confirmed_count,
+              total: (config.contacts as string[]).length,
+              excluded:
+                (config.contacts as string[]).length -
+                Number(body.confirmed_count),
+              scheduled_at: config.scheduled,
+              mode: body.delivery_mode,
+              status:
+                body.delivery_mode === "schedule" ? "scheduled" : "queued",
+            },
+          });
+        }
         if (body.action === "meta.draft") {
           const current = tables.connections.find(
             (r) =>
@@ -1380,4 +1425,111 @@ test("lista recebe contato manual, edição de nome e atualização de planilha 
       (c) => c.name === "enqueue_reply" || c.name === "campaign.prepare",
     ),
   ).toBe(false);
+});
+
+async function readyCampaign(page: Page) {
+  await page.goto("/campanhas/nova");
+  await page.getByLabel("Nome da campanha").fill("Campanha confirmada");
+  await page.getByRole("checkbox", { name: /Contato autorizado/ }).check();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Número oficial", exact: true })
+    .selectOption(connection);
+  await page
+    .getByRole("combobox", { name: "Template aprovado", exact: true })
+    .selectOption(template);
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+}
+
+test("Enviar agora revisa destinatários e só ativa após confirmação explícita", async ({
+  page,
+}) => {
+  const { calls } = await backend(page, "admin", false, false, true);
+  await readyCampaign(page);
+  await page.getByRole("button", { name: "Enviar agora", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Confirmar envio agora" }),
+  ).toBeVisible();
+  expect(calls.some((c) => c.name === "campaign.submit")).toBe(false);
+  await page
+    .getByRole("button", { name: "Voltar à revisão", exact: true })
+    .click();
+  expect(calls.some((c) => c.name === "campaign.submit")).toBe(false);
+  await page.getByRole("button", { name: "Enviar agora", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Confirmar envio agora", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Campanha na fila de envio",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(calls.filter((c) => c.name === "campaign.submit")).toHaveLength(1);
+  expect(calls.find((c) => c.name === "campaign.submit")?.body).toMatchObject({
+    confirmed: true,
+    confirmed_count: 1,
+    delivery_mode: "now",
+    configuration: { scheduled: null },
+  });
+});
+
+test("Agendar envio valida horário futuro e confirma o agendamento no servidor", async ({
+  page,
+}) => {
+  const { calls } = await backend(page, "admin", false, false, true);
+  await readyCampaign(page);
+  await page
+    .getByRole("button", { name: "Agendar envio", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("futuros");
+  expect(calls.some((c) => c.name === "campaign.submit")).toBe(false);
+  const future = new Date(Date.now() + 2 * 3600000),
+    local = new Date(future.getTime() - future.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+  await page.getByLabel("Data e horário do envio", { exact: true }).fill(local);
+  await page
+    .getByRole("button", { name: "Agendar envio", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Confirmar agendamento", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Campanha agendada", exact: true }),
+  ).toBeVisible();
+  expect(calls.find((c) => c.name === "campaign.submit")?.body).toMatchObject({
+    delivery_mode: "schedule",
+    configuration: { scheduled: new Date(local).toISOString() },
+  });
+});
+
+test("zero autorizações impede Enviar agora e mantém o rascunho disponível", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page, "admin", false, false, true);
+  tables.contact_consents = [];
+  await readyCampaign(page);
+  await page.getByRole("button", { name: "Enviar agora", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Confirmar envio agora", exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByRole("alert")).toContainText(
+    "Nenhum destinatário autorizado",
+  );
+  expect(calls.some((c) => c.name === "campaign.submit")).toBe(false);
+  await page
+    .getByRole("button", { name: "Voltar à revisão", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Salvar campanha como rascunho", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Rascunho salvo com sucesso",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(calls.some((c) => c.name === "campaign.submit")).toBe(false);
 });
