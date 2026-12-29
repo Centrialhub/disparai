@@ -5,10 +5,11 @@ import {
   saveCredentials,
   SafeError,
 } from "../_shared/runtime.ts";
+import { prepareImage } from "../_shared/media.ts";
 import { trustedEvolutionOrigin } from "../_shared/security.ts";
 const id = z.string().regex(/^\d{1,30}$/);
 const secret = z.string().min(10).max(4096);
-const inputSchema = z
+const provisionSchema = z
   .object({
     organization_id: z.uuid(),
     integration: z.discriminatedUnion("provider", [
@@ -56,6 +57,17 @@ const inputSchema = z
     ]),
   })
   .strict();
+const inputSchema = z.union([
+  provisionSchema,
+  z
+    .object({
+      organization_id: z.uuid(),
+      media: z
+        .object({ connection_id: z.uuid(), storage_path: z.string().max(240) })
+        .strict(),
+    })
+    .strict(),
+]);
 async function authorized(request: Request) {
   const expected = env("INTEGRATION_ADMIN_SECRET");
   const supplied = request.headers.get("authorization");
@@ -99,6 +111,21 @@ export async function handler(request: Request) {
       .maybeSingle();
     if (error || org?.id !== input.organization_id)
       throw new SafeError("Empresa de destino não encontrada.", 404);
+    if ("media" in input) {
+      const image = await prepareImage(
+        db,
+        input.organization_id,
+        input.media.connection_id,
+        input.media.storage_path,
+      );
+      return respond({
+        prepared: true,
+        asset_id: image.id,
+        storage_path: image.storage_path,
+        mime_type: image.mime_type,
+        file_size: image.file_size,
+      });
+    }
     const integration = input.integration;
     if (integration.provider === "evolution") {
       try {

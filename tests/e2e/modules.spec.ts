@@ -114,6 +114,17 @@ async function backend(page: Page, role = "admin", empty = false) {
           Object.assign(userData.user_metadata, req.postDataJSON().data);
         return route.fulfill({ json: userData });
       }
+      if (path.startsWith("/storage/v1/object/media/")) {
+        expect(path).toContain(org + "/campaigns/");
+        expect(req.method()).toBe("POST");
+        expect(req.headers().authorization).toBe("Bearer e2e-access-token");
+        return route.fulfill({
+          json: {
+            Id: "media-upload-fixture",
+            Key: path.slice("/storage/v1/object/".length),
+          },
+        });
+      }
       if (path.startsWith("/functions/v1/")) {
         const body = req.postDataJSON();
         calls.push({ name: body.action, body });
@@ -160,6 +171,13 @@ async function backend(page: Page, role = "admin", empty = false) {
             },
           });
         }
+        if (body.action === "media.prepare")
+          return route.fulfill({
+            json: {
+              asset_id: "99999999-9999-4999-8999-999999999999",
+              preview_url: "https://example.test/header.png",
+            },
+          });
         if (body.action === "evolution.test")
           return route.fulfill({
             json: {
@@ -662,4 +680,94 @@ test("Meus números cria empresa na própria tela, salva cadastro pendente e man
     "access_token",
   );
   expect(calls.some((c) => /send|prepare|worker/.test(c.name))).toBe(false);
+});
+
+test("campanha com imagem faz upload privado, mostra prévia e salva referência sem enviar", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  (tables.templates[0].components as RecordData[]).unshift({
+    type: "HEADER",
+    format: "IMAGE",
+  });
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7XcAAAAASUVORK5CYII=",
+    "base64",
+  );
+  await page.route("https://example.test/header.png", (route) =>
+    route.fulfill({ body: png, contentType: "image/png" }),
+  );
+  await page.goto("/campanhas/nova");
+  await page.getByLabel("Nome da campanha").fill("Imagem oficial de teste");
+  await page.getByLabel(/Contato autorizado/).check();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Número oficial", exact: true })
+    .selectOption(connection);
+  await page
+    .getByRole("combobox", { name: "Template aprovado", exact: true })
+    .selectOption(template);
+  await expect(
+    page.getByRole("button", { name: "Continuar", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByLabel("Imagem do cabeçalho", { exact: false })
+    .setInputFiles({ name: "header.png", mimeType: "image/png", buffer: png });
+  await expect(
+    page.getByText("Imagem pronta para esta campanha.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Prévia da imagem do template" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Salvar campanha como rascunho", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Rascunho salvo com sucesso",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(
+    calls.find((c) => c.name === "save_campaign")?.body.variables_data,
+  ).toMatchObject({
+    HEADER_MEDIA_ASSET: "99999999-9999-4999-8999-999999999999",
+  });
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
+});
+
+test("campanha mostra erro de faturamento retornado pela Meta sem permitir reenvio automático", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  const id = crypto.randomUUID();
+  tables.campaigns = [
+    {
+      id,
+      organization_id: org,
+      name: "Teste com bloqueio Meta",
+      status: "completed",
+      connection_id: connection,
+      template_id: template,
+      created_at: "2026-01-01T00:00:00Z",
+    },
+  ];
+  tables.campaign_recipients = [
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      campaign_id: id,
+      contact_id: contact,
+      status: "failed",
+      delivery_error_code: 131042,
+    },
+  ];
+  await page.goto("/campanhas");
+  await page.getByRole("button", { name: "Detalhes", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Meta 131042" }),
+  ).toContainText("forma de pagamento");
+  expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
 });

@@ -465,6 +465,76 @@ try {
   ok("retorno de outra empresa não altera status da mensagem", () =>
     assert.equal(scoped.rows[0].status, "sent"),
   );
+  const receiptCampaign = randomUUID(),
+    receiptRecipient = randomUUID();
+  await admin.query(
+    "insert into campaigns(id,organization_id,name,connection_id,template_id)values($1,$2,'Receipt test',$3,$4)",
+    [receiptCampaign, ids.org2, ids.conn2, ids.t2],
+  );
+  const campaignReceipt = await admin.query(
+    "insert into campaign_recipients(id,organization_id,campaign_id,contact_id,external_message_id,status)values($1,$2,$3,$4,$5,'sent') returning status",
+    [receiptRecipient, ids.org2, receiptCampaign, ids.c2, receiptExternal],
+  );
+  ok("campanha reconcilia entrega que chegou antes da confirmação", () =>
+    assert.equal(campaignReceipt.rows[0].status, "delivered"),
+  );
+  await admin.query(
+    "update campaign_recipients set status='responded' where id=$1",
+    [receiptRecipient],
+  );
+  const responded = await admin.query(
+    "update campaign_recipients set status='read' where id=$1 returning status",
+    [receiptRecipient],
+  );
+  ok("retorno tardio preserva resposta do destinatário na campanha", () =>
+    assert.equal(responded.rows[0].status, "responded"),
+  );
+  const failedExternal = "wamid.payment." + randomUUID();
+  await admin.query(
+    "insert into webhook_events(organization_id,provider,external_id,payload) values($1,'meta',$2,$3)",
+    [
+      ids.org2,
+      "payment." + randomUUID(),
+      JSON.stringify({
+        statuses: [
+          {
+            id: failedExternal,
+            status: "failed",
+            errors: [
+              { code: 131042, title: "Business eligibility payment issue" },
+            ],
+          },
+        ],
+      }),
+    ],
+  );
+  const failedRecipient = await admin.query(
+    "insert into campaign_recipients(organization_id,campaign_id,contact_id,status,external_message_id) values($1,$2,$3,'sent',$4) on conflict(organization_id,campaign_id,contact_id) do update set status='sent',external_message_id=excluded.external_message_id returning status,delivery_error_code",
+    [ids.org2, receiptCampaign, ids.c2, failedExternal],
+  );
+  // A prior responded recipient must keep its state; use a fresh campaign to test the failure code.
+  const failedCampaign = randomUUID();
+  await admin.query(
+    "insert into campaigns(id,organization_id,name,connection_id,template_id) values($1,$2,'Failed image receipt',$3,$4)",
+    [failedCampaign, ids.org2, ids.conn2, ids.t2],
+  );
+  const paymentResult = await admin.query(
+    "insert into campaign_recipients(organization_id,campaign_id,contact_id,status,external_message_id) values($1,$2,$3,'sent',$4) returning status,delivery_error_code",
+    [ids.org2, failedCampaign, ids.c2, failedExternal],
+  );
+  ok("erro Meta de pagamento antecipado persiste no destinatário", () =>
+    assert.deepEqual(paymentResult.rows[0], {
+      status: "failed",
+      delivery_error_code: 131042,
+    }),
+  );
+  assert.equal(failedRecipient.rows[0].status, "responded");
+  await admin.query("delete from campaigns where id=$1", [failedCampaign]);
+  await admin.query(
+    "delete from webhook_events where organization_id=$1 and external_id like 'payment.%'",
+    [ids.org2],
+  );
+  await admin.query("delete from campaigns where id=$1", [receiptCampaign]);
   await admin.query("delete from messages where id=any($1::uuid[])", [
     [receiptMessage, foreignReceiptMessage],
   ]);
@@ -475,6 +545,44 @@ try {
     await admin.query("delete from conversations where id=$1", [
       receiptConversation,
     ]);
+  const mediaAsset = randomUUID();
+  await admin.query(
+    "insert into campaign_media(id,organization_id,connection_id,storage_path,provider_media_id,mime_type,file_size,sha256,expires_at)values($1,$2,$3,$4,'123456','image/jpeg',100,$5,now()+interval '1 day')",
+    [
+      mediaAsset,
+      ids.org1,
+      ids.conn1,
+      ids.org1 + "/campaigns/" + mediaAsset + ".jpg",
+      "a".repeat(64),
+    ],
+  );
+  ok("mídia privada pode ser consultada pela própria empresa", () => {});
+  assert.equal(
+    (await a.query("select id from campaign_media where id=$1", [mediaAsset]))
+      .rowCount,
+    1,
+  );
+  const foreignMedia = await b.query(
+    "select id from campaign_media where id=$1",
+    [mediaAsset],
+  );
+  ok("RLS impede consultar mídia de outra empresa", () =>
+    assert.equal(foreignMedia.rowCount, 0),
+  );
+  await assert.rejects(
+    a.query(
+      "insert into campaign_media(organization_id,connection_id,storage_path,provider_media_id,mime_type,file_size,sha256,expires_at)values($1,$2,$3,'999999','image/jpeg',100,$4,now()+interval '1 day')",
+      [
+        ids.org1,
+        ids.conn1,
+        ids.org1 + "/campaigns/" + randomUUID() + ".jpg",
+        "b".repeat(64),
+      ],
+    ),
+    (error) => error.code === "42501",
+  );
+  ok("cliente não forja autorização de mídia na Meta", () => {});
+  await admin.query("delete from campaign_media where id=$1", [mediaAsset]);
   const pendingId = randomUUID(),
     verifiedId = randomUUID();
   await admin.query(

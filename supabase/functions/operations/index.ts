@@ -13,6 +13,7 @@ import {
 } from "../_shared/runtime.ts";
 import { generate } from "../_shared/ai.ts";
 import { extractDocx } from "../_shared/documents.ts";
+import { prepareImage, campaignVariables } from "../_shared/media.ts";
 import { templatePayload } from "../_shared/messaging.ts";
 const uuid = z.uuid();
 export async function handler(request: Request) {
@@ -284,6 +285,33 @@ export async function handler(request: Request) {
       await saveCredentials(db, org, "meta:" + connection.id, config);
       return respond({ saved: true });
     }
+    if (action === "media.prepare") {
+      const data = z
+        .object({ connection_id: uuid, storage_path: z.string().max(240) })
+        .parse(input);
+      const image = await prepareImage(
+        db,
+        org,
+        data.connection_id,
+        data.storage_path,
+        member.user.id,
+      );
+      const { data: preview, error } = await db.storage
+        .from("media")
+        .createSignedUrl(image.storage_path, 3600);
+      if (error)
+        throw new SafeError(
+          "Imagem preparada, mas a prévia não pôde ser gerada. Tente novamente.",
+          503,
+        );
+      return respond({
+        asset_id: image.id,
+        storage_path: image.storage_path,
+        mime_type: image.mime_type,
+        file_size: image.file_size,
+        preview_url: preview.signedUrl,
+      });
+    }
     if (action === "campaign.prepare") {
       if (env("OUTBOUND_ENABLED") !== "true")
         throw new SafeError(
@@ -301,7 +329,17 @@ export async function handler(request: Request) {
         .single();
       if (!campaign?.templates)
         throw new SafeError("Campanha ou template indisponível.");
-      templatePayload(campaign.templates, campaign.variables, "5511999999999"); // Validate components without any provider call.
+      templatePayload(
+        campaign.templates,
+        await campaignVariables(
+          db,
+          org,
+          campaign.connection_id,
+          campaign.templates,
+          campaign.variables,
+        ),
+        "5511999999999",
+      ); // Validate components without any provider call.
       const meta = await rpc(db, "load_integration_secret", {
         org,
         secret_kind: "meta:" + campaign.connection_id,

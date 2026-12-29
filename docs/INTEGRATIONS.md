@@ -8,6 +8,16 @@ Provisione o Access Token pelo backend, por empresa/número. Em Meus números, c
 
 O envio usa `POST /{phone-number-id}/messages` na versão Graph configurada. Templates usam `/{waba-id}/message_templates`; aprovação nunca é simulada. A exclusão é real, exige confirmação e preserva o registro histórico local como DELETED após confirmação da API.
 
+## Templates com imagem
+
+Na etapa de mensagem da campanha, selecione um template oficial aprovado com cabeçalho IMAGE e envie a imagem JPEG ou PNG de até 5 MB. O assistente exibe a prévia e só permite continuar após a preparação na Meta. Salvar o rascunho não inicia disparos.
+
+O navegador envia o arquivo ao bucket privado `media`, sob a pasta da empresa, usando a sessão autenticada e as políticas de Storage. `operations` valida a empresa, o perfil administrador/supervisor, o número oficial, o caminho, os bytes e o tamanho; lê a credencial criptografada e envia o arquivo por `POST /{phone-number-id}/media`. O token Meta nunca vai para o navegador. A prévia usa URL assinada temporária do Storage.
+
+A migration `202612280014_campaign_images.sql` cria `campaign_media` com RLS e grava a associação empresa/número/arquivo, hash SHA-256 e validade. A campanha persiste somente `HEADER_MEDIA_ASSET`; o backend resolve o ID de mídia da Meta. IDs de mídia arbitrários ou de outra empresa/número são recusados. O worker renova a mídia após 24 horas a partir do original privado, verificando seu hash, e confere novamente reserva, pausa, consentimento e conexão imediatamente antes do envio. Cabeçalho IMAGE e payload dos botões QUICK_REPLY são montados no backend. Vídeo/documento e anexos livres no chat continuam fora deste fluxo.
+
+Preparar uma imagem não envia mensagem. Em falha de upload, a campanha permanece sem envio; uma tentativa de mensagem com resultado incerto não é repetida automaticamente.
+
 ## Evolution
 
 O adaptador aceita as versões exatas 2.3.7 e 2.4.0, com contratos revisados. Configure `EVOLUTION_ALLOWED_ORIGIN` no backend com a origem HTTPS exata e `EVOLUTION_EXPECTED_VERSION` somente depois de conferir a instalação. URL, chave e lista de nomes autorizados ficam no backend por empresa; a interface solicita somente teste/sincronização de leitura. Com `EVOLUTION_READ_ONLY=true` (padrão seguro), o backend bloqueia criação de instâncias. Na instalação atual, somente consultas GET são autorizadas. Consulte [Evolution 2.3.7](EVOLUTION-2.3.7.md).

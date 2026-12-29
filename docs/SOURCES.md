@@ -64,3 +64,11 @@ Evolution 2.3.7: contrato conferido diretamente na tag oficial `2.3.7` (sem pref
 - [Autenticação apikey](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/guards/auth.guard.ts), [schema PostgreSQL](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/prisma/postgresql-schema.prisma), [serviço oficial Meta](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/integrations/channel/meta/whatsapp.business.service.ts).
 
 Confirmados: GET `/`, GET `/instance/fetchInstances?instanceName=...`, cabeçalho `apikey`, retorno em lista plana, integração `WHATSAPP-BUSINESS`, `number` como Phone Number ID e `businessId` opcional. Campos privados do retorno são descartados. Nenhuma rota de alteração da instalação existente foi chamada.
+
+## Cabeçalhos de imagem em campanhas
+
+- Meta Media: https://developers.facebook.com/docs/whatsapp/cloud-api/reference/media — upload multipart vinculado ao Phone Number ID, JPEG/PNG e limite de 5 MB.
+- Meta Templates: https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-message-templates — cabeçalho IMAGE com ID de mídia e parâmetros de resposta rápida.
+- Meta Messages: https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages — aceite síncrono e confirmação assíncrona via webhook são etapas diferentes.
+
+O teste real autorizado recebeu erro assíncrono 131042, com a descrição de pendência de pagamento da WABA. Esse bloqueio não deve ser contornado trocando a categoria do template nem repetindo o envio automaticamente.

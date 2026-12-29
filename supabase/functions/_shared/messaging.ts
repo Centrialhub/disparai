@@ -11,6 +11,16 @@ export function templatePayload(
 ) {
   const components: unknown[] = [];
   for (const component of template.components) {
+    if (component.type === "HEADER" && component.format === "IMAGE") {
+      const id = variables.HEADER_MEDIA_ID;
+      if (typeof id !== "string" || !/^\d{1,64}$/.test(id))
+        throw new Error("Prepare a imagem de cabeçalho antes de enviar.");
+      components.push({
+        type: "header",
+        parameters: [{ type: "image", image: { id } }],
+      });
+      continue;
+    }
     if (
       component.type === "HEADER" &&
       component.format &&
@@ -42,6 +52,18 @@ export function templatePayload(
     }
     if (component.type === "BUTTONS")
       component.buttons?.forEach((b, index) => {
+        if (b.type === "QUICK_REPLY") {
+          const payload =
+            variables[`BUTTON_PAYLOAD_${index}`] ?? `${template.name}:${index}`;
+          if (!payload.trim() || payload.length > 512)
+            throw new Error("Payload de resposta rápida inválido.");
+          components.push({
+            type: "button",
+            sub_type: "quick_reply",
+            index: String(index),
+            parameters: [{ type: "payload", payload }],
+          });
+        }
         if (b.type === "URL" && b.url?.includes("{{")) {
           const text = variables[`BUTTON_${index}`];
           if (!text?.trim()) throw new Error("Preencha a variável do botão.");

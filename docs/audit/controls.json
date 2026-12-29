@@ -199,7 +199,25 @@
   },
   {
     "file": "src/components/IntegrationSettings.tsx",
-    "line": 95,
+    "line": 88,
+    "tag": "Button",
+    "label": "",
+    "action": "onClick",
+    "disabled": "{!org || state.busy}",
+    "target": ""
+  },
+  {
+    "file": "src/components/OrganizationSetup.tsx",
+    "line": 49,
+    "tag": "Button",
+    "label": "Selecionar empresa e continuar",
+    "action": "onClick",
+    "disabled": "{busy}",
+    "target": ""
+  },
+  {
+    "file": "src/components/OrganizationSetup.tsx",
+    "line": 54,
     "tag": "form",
     "label": "",
     "action": "onSubmit",
@@ -207,12 +225,12 @@
     "target": ""
   },
   {
-    "file": "src/components/IntegrationSettings.tsx",
-    "line": 150,
-    "tag": "form",
-    "label": "",
-    "action": "onSubmit",
-    "disabled": "",
+    "file": "src/components/OrganizationSetup.tsx",
+    "line": 117,
+    "tag": "Button",
+    "label": "Já tenho empresa · Atualizar lista",
+    "action": "onClick",
+    "disabled": "{busy || !supabase}",
     "target": ""
   },
   {
@@ -496,7 +514,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 322,
+    "line": 338,
     "tag": "Button",
     "label": "Exportar resultados",
     "action": "onClick",
@@ -505,7 +523,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 339,
+    "line": 356,
     "tag": "form",
     "label": "",
     "action": "onSubmit",
@@ -514,7 +532,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 410,
+    "line": 427,
     "tag": "Button",
     "label": "Salvar alterações",
     "action": "submit",
@@ -523,7 +541,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 416,
+    "line": 433,
     "tag": "Button",
     "label": "Excluir campanha",
     "action": "onClick",
@@ -532,7 +550,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 564,
+    "line": 658,
     "tag": "Link",
     "label": "Voltar para campanhas",
     "action": "navegação",
@@ -541,7 +559,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 622,
+    "line": 716,
     "tag": "Link",
     "label": "Cadastrar ou importar",
     "action": "navegação",
@@ -550,7 +568,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 811,
+    "line": 939,
     "tag": "Button",
     "label": "",
     "action": "onClick",
@@ -559,7 +577,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 824,
+    "line": 952,
     "tag": "Button",
     "label": "Ver campanhas",
     "action": "onClick",
@@ -568,7 +586,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 832,
+    "line": 960,
     "tag": "Button",
     "label": "Voltar",
     "action": "onClick",
@@ -577,7 +595,7 @@
   },
   {
     "file": "src/pages/Campaigns.tsx",
-    "line": 839,
+    "line": 967,
     "tag": "Button",
     "label": "Continuar",
     "action": "onClick",
@@ -586,7 +604,7 @@
   },
   {
     "file": "src/pages/Connections.tsx",
-    "line": 59,
+    "line": 130,
     "tag": "Button",
     "label": "Sincronizar",
     "action": "onClick",
@@ -595,52 +613,43 @@
   },
   {
     "file": "src/pages/Connections.tsx",
-    "line": 66,
+    "line": 137,
     "tag": "Button",
     "label": "Conectar Meta Cloud",
     "action": "onClick",
-    "disabled": "{!manage}",
-    "target": ""
-  },
-  {
-    "file": "src/pages/Connections.tsx",
-    "line": 69,
-    "tag": "Button",
-    "label": "Configurar Evolution",
-    "action": "onClick",
-    "disabled": "{!manage}",
-    "target": ""
-  },
-  {
-    "file": "src/pages/Connections.tsx",
-    "line": 124,
-    "tag": "Button",
-    "label": "Configurar acesso Meta",
-    "action": "onClick",
-    "disabled": "",
+    "disabled": "{!configured || busy || (!!org && !manage)}",
     "target": ""
   },
   {
     "file": "src/pages/Connections.tsx",
     "line": 143,
     "tag": "Button",
-    "label": "Configurar conexão oficial",
+    "label": "Testar Evolution",
     "action": "onClick",
-    "disabled": "",
+    "disabled": "{!manage || busy}",
     "target": ""
   },
   {
     "file": "src/pages/Connections.tsx",
-    "line": 150,
+    "line": 242,
     "tag": "Button",
-    "label": "Cadastrar nova instância oficial",
+    "label": "Configurar identificadores Meta",
     "action": "onClick",
     "disabled": "{!manage}",
     "target": ""
   },
   {
     "file": "src/pages/Connections.tsx",
-    "line": 164,
+    "line": 263,
+    "tag": "Button",
+    "label": "Cadastrar número oficial",
+    "action": "onClick",
+    "disabled": "{!manage}",
+    "target": ""
+  },
+  {
+    "file": "src/pages/Connections.tsx",
+    "line": 283,
     "tag": "form",
     "label": "",
     "action": "onSubmit",
@@ -649,20 +658,11 @@
   },
   {
     "file": "src/pages/Connections.tsx",
-    "line": 231,
-    "tag": "form",
-    "label": "",
-    "action": "onSubmit",
-    "disabled": "",
-    "target": ""
-  },
-  {
-    "file": "src/pages/Connections.tsx",
-    "line": 293,
-    "tag": "form",
-    "label": "",
-    "action": "onSubmit",
-    "disabled": "",
+    "line": 365,
+    "tag": "Button",
+    "label": "Validar e salvar",
+    "action": "submit",
+    "disabled": "{busy || !manage}",
     "target": ""
   },
   {

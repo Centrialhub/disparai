@@ -13,6 +13,9 @@ export function operationalSource(name) {
     "functions/_shared/runtime.ts",
     "functions/_shared/messaging.ts",
     "functions/_shared/ai.ts",
+    ...(["operations", "worker", "integration-admin"].includes(name)
+      ? ["functions/_shared/media.ts"]
+      : []),
     ...(name === "operations" ? ["functions/_shared/documents.ts"] : []),
     `functions/${name}/index.ts`,
   ];

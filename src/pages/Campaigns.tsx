@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -297,6 +297,13 @@ function CampaignDetail({
   const [busy, setBusy] = useState(false);
   const recipients = rows.filter((r) => r.campaign_id === campaign.id);
   const queue = jobs.filter((j) => j.campaign_id === campaign.id);
+  const deliveryErrors = [
+    ...new Set(
+      recipients
+        .filter((r) => r.status === "failed" && r.delivery_error_code)
+        .map((r) => Number(r.delivery_error_code)),
+    ),
+  ];
   return (
     <>
       <div className="import-counts">
@@ -319,6 +326,15 @@ function CampaignDetail({
         Envios incertos: {queue.filter((j) => j.status === "uncertain").length}.
         Não são repetidos automaticamente.
       </p>
+      {deliveryErrors.map((code) => (
+        <p className="notice error mt" role="alert" key={code}>
+          Meta {code}:{" "}
+          {code === 131042
+            ? "A conta WhatsApp Business está com uma pendência de pagamento. Confira a forma de pagamento e o faturamento no Gerenciador de Negócios da Meta."
+            : "A Meta não entregou a mensagem. Consulte o código na documentação da Meta e revise a conta ou o destinatário antes de autorizar outro envio."}{" "}
+          Esta tentativa não será repetida automaticamente.
+        </p>
+      ))}
       <Button
         variant="outline"
         disabled={!recipients.length}
@@ -329,6 +345,7 @@ function CampaignDetail({
               contato: r.contact_id,
               status: r.status,
               id_externo: r.external_message_id,
+              erro_meta: r.delivery_error_code ?? "",
             })),
           )
         }
@@ -447,6 +464,80 @@ export function CampaignWizard({ org }: { org: string | null }) {
   const { rows: agents } = useRows("ai_agents", org);
   const [scheduled, setScheduled] = useState("");
   const [variables, setVariables] = useState<Record<string, string>>({});
+  const [mediaBusy, setMediaBusy] = useState(false),
+    [mediaError, setMediaError] = useState(""),
+    [mediaPreview, setMediaPreview] = useState("");
+  const mediaRequest = useRef(0);
+  useEffect(
+    () => () => {
+      mediaRequest.current++;
+    },
+    [],
+  );
+  useEffect(
+    () => () => {
+      if (mediaPreview.startsWith("blob:")) URL.revokeObjectURL(mediaPreview);
+    },
+    [mediaPreview],
+  );
+  function clearMedia() {
+    mediaRequest.current++;
+    setMediaBusy(false);
+    setMediaError("");
+    setMediaPreview("");
+  }
+  async function uploadImage(file: File) {
+    const request = ++mediaRequest.current;
+    setMediaError("");
+    setVariables((previous) => {
+      const next = { ...previous };
+      delete next.HEADER_MEDIA_ASSET;
+      return next;
+    });
+    if (
+      !["image/jpeg", "image/png"].includes(file.type) ||
+      file.size < 1 ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      setMediaError("Selecione uma imagem JPEG ou PNG de até 5 MB.");
+      return;
+    }
+    if (!supabase || !org || !connection) {
+      setMediaError("Selecione primeiro o número oficial.");
+      return;
+    }
+    setMediaBusy(true);
+    setMediaPreview(URL.createObjectURL(file));
+    try {
+      const path = `${org}/campaigns/${crypto.randomUUID()}.${file.type === "image/png" ? "png" : "jpg"}`;
+      const { error } = await supabase.storage
+        .from("media")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (error)
+        throw new Error(
+          "Não foi possível armazenar a imagem. Selecione o arquivo novamente.",
+        );
+      const ready = await operations("media.prepare", {
+        organization_id: org,
+        connection_id: connection,
+        storage_path: path,
+      });
+      if (request !== mediaRequest.current) return;
+      setVariables((previous) => ({
+        ...previous,
+        HEADER_MEDIA_ASSET: ready.asset_id,
+      }));
+      setMediaPreview(ready.preview_url);
+      toast.success("Imagem preparada para envio oficial.");
+    } catch (e) {
+      if (request === mediaRequest.current)
+        setMediaError(
+          e instanceof Error ? e.message : "Falha ao preparar imagem.",
+        );
+    } finally {
+      if (request === mediaRequest.current) setMediaBusy(false);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [tariff, setTariff] = useState<{
@@ -490,9 +581,10 @@ export function CampaignWizard({ org }: { org: string | null }) {
     format?: string;
     buttons?: { type: string; url?: string }[];
   }[];
-  const needsMedia = components.some(
-    (c) => c.type === "HEADER" && c.format && c.format !== "TEXT",
-  );
+  const headerFormat = components.find((c) => c.type === "HEADER")?.format;
+  const needsImage = headerFormat === "IMAGE";
+  const unsupportedMedia =
+    !!headerFormat && !["TEXT", "IMAGE"].includes(headerFormat);
   const body =
     components.find((c) => c.type === "BODY")?.text ??
     "Seu template aprovado aparecerá aqui.";
@@ -527,7 +619,9 @@ export function CampaignWizard({ org }: { org: string | null }) {
       ? name.trim().length >= 3 && selected.length > 0
       : step === 1
         ? !!current &&
-          !needsMedia &&
+          !unsupportedMedia &&
+          !mediaBusy &&
+          (!needsImage || !!variables.HEADER_MEDIA_ASSET) &&
           placeholders.every((k) => variables[k]?.trim())
         : true;
   async function save() {
@@ -673,6 +767,8 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   onChange={(e) => {
                     setConnection(e.target.value);
                     setTemplate("");
+                    setVariables({});
+                    clearMedia();
                   }}
                 >
                   <option value="">Selecione um número</option>
@@ -689,6 +785,7 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   onChange={(e) => {
                     setTemplate(e.target.value);
                     setVariables({});
+                    clearMedia();
                   }}
                 >
                   <option value="">Selecione um template</option>
@@ -715,11 +812,42 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   />
                 </Field>
               ))}
-              {needsMedia && (
+              {needsImage && (
+                <>
+                  <Field
+                    label="Imagem do cabeçalho"
+                    hint="JPEG ou PNG, até 5 MB. A imagem fica em armazenamento privado e é preparada na Meta."
+                  >
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png"
+                      disabled={mediaBusy || !connection}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) void uploadImage(file);
+                      }}
+                    />
+                  </Field>
+                  {mediaBusy && (
+                    <p className="notice" role="status">
+                      Preparando imagem na Meta…
+                    </p>
+                  )}
+                  {mediaError && (
+                    <p className="notice error" role="alert">
+                      {mediaError}
+                    </p>
+                  )}
+                  {!!variables.HEADER_MEDIA_ASSET && !mediaBusy && (
+                    <p className="notice">Imagem pronta para esta campanha.</p>
+                  )}
+                </>
+              )}
+              {unsupportedMedia && (
                 <p className="notice error">
-                  Este template exige cabeçalho de mídia. Selecione um template
-                  de texto nesta versão; o envio será bloqueado para evitar uma
-                  requisição inválida.
+                  Este formato de cabeçalho ainda não está disponível no
+                  assistente. Selecione um template de texto ou imagem.
                 </p>
               )}
               <Field label="Agente para atender respostas">
@@ -861,6 +989,13 @@ export function CampaignWizard({ org }: { org: string | null }) {
             <div className="phone-body">
               <div className="chat-date">Pré-visualização</div>
               <div className="whatsapp-bubble">
+                {needsImage && mediaPreview && (
+                  <img
+                    className="template-header-image"
+                    src={mediaPreview}
+                    alt="Prévia da imagem do template"
+                  />
+                )}
                 {components.find((c) => c.type === "HEADER")?.text && (
                   <strong>
                     {components.find((c) => c.type === "HEADER")?.text}

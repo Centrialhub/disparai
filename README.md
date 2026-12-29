@@ -27,4 +27,4 @@ Configure as variáveis públicas para desenvolvimento. O build de produção de
 - [Pendências de implementação](docs/ROADMAP.md)
 - [Fontes oficiais consultadas](docs/SOURCES.md)
 
-O sistema não deve ser descrito como homologado para produção antes da configuração dos provedores e de testes reais autorizados. A auditoria não enviou mensagens nem alterou a CentrialHub ou instâncias Evolution existentes.
+O sistema não deve ser descrito como homologado para produção antes da configuração dos provedores e de testes reais autorizados. As suítes automatizadas não enviam mensagens. Testes reais exigem autorização específica e ficam registrados separadamente; não liberam disparos gerais. A CentrialHub e as instâncias Evolution existentes são preservadas.

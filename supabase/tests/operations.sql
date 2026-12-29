@@ -23,6 +23,10 @@ select pg_temp.assert_true(public.claim_delivery('campaign') is null,'future cam
 update public.campaigns set scheduled_at=now()-interval '1 minute';update public.message_queue set available_at=now()-interval '1 minute';
 select public.claim_delivery('campaign');
 select pg_temp.assert_true((select count(*)=1 from public.message_queue where status='leased'),'queue leased');
+select pg_temp.assert_true((select public.delivery_ready('campaign',id,dispatch_token) from public.message_queue where status='leased'),'delivery rechecked before send');
+update public.campaigns set status='paused';
+select pg_temp.assert_true((select not public.delivery_ready('campaign',id,dispatch_token) from public.message_queue where status='leased'),'pause during media preparation blocks delivery');
+update public.campaigns set status='running';
 select pg_temp.assert_true(public.claim_delivery('campaign') is null,'no duplicate lease');
 update public.message_queue set lease_until=now()-interval '1 second';select public.claim_delivery('campaign');
 select pg_temp.assert_true((select status='uncertain' from public.message_queue),'expired lease is uncertain');

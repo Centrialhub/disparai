@@ -2695,3 +2695,14 @@ tbody tr:hover {
   gap: 8px;
   align-items: center;
 }
+
+.template-header-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--background);
+  margin-bottom: 10px;
+}

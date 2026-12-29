@@ -5,6 +5,7 @@ import {
   rpc,
   SafeError,
 } from "../_shared/runtime.ts";
+import { campaignVariables } from "../_shared/media.ts";
 import { templatePayload, textPayload } from "../_shared/messaging.ts";
 import { generate } from "../_shared/ai.ts";
 export async function handler(request: Request) {
@@ -40,11 +41,33 @@ export async function handler(request: Request) {
         let outcome = "uncertain",
           external: string | null = null,
           reason: string | null = null;
+        let dispatched = false;
         try {
           const payload =
             kind === "campaign"
-              ? templatePayload(job.template, job.variables, job.to)
+              ? templatePayload(
+                  job.template,
+                  await campaignVariables(
+                    db,
+                    job.organization_id,
+                    job.connection_id,
+                    job.template,
+                    job.variables,
+                  ),
+                  job.to,
+                )
               : textPayload(job.to, job.content.text);
+          if (
+            !(await rpc(db, "delivery_ready", {
+              kind,
+              job: job.id,
+              token: job.token,
+            }))
+          )
+            throw new SafeError(
+              "Controle, autorização ou reserva do envio mudou durante a preparação.",
+            );
+          dispatched = true;
           external = await graphSend(
             db,
             job.organization_id,
@@ -55,6 +78,7 @@ export async function handler(request: Request) {
           outcome = "sent";
         } catch (error) {
           outcome =
+            !dispatched ||
             error instanceof SafeError ||
             (error instanceof Error && error.message.startsWith("Preencha"))
               ? "failed"
