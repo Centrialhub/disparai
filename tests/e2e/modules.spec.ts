@@ -730,6 +730,9 @@ test("campanha salva rascunho persistente e não inicia disparos", async ({
     activation.getByText(/A liberação de campanhas não pôde ser confirmada/),
   ).toBeVisible();
   await expect(
+    page.getByText(/O envio de campanhas está desativado/),
+  ).toBeVisible();
+  await expect(
     activation.getByRole("button", { name: "Confirmar ativação agora" }),
   ).toBeDisabled();
   expect(calls.filter((c) => c.name === "save_campaign")).toHaveLength(1);
@@ -1615,6 +1618,10 @@ test("Ativar envio de rascunho abre confirmação interna e não depende do conf
     page.getByRole("dialog", { name: "Ativar campanha salva", exact: true }),
   ).toBeVisible();
   expect(native).toBe(false);
+  await expect(
+    page.getByText(/O envio de campanhas está desativado/),
+  ).toHaveCount(0);
+  await expect(page.getByText(/Envios habilitados no backend/)).toHaveCount(0);
   expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
   await page
     .getByRole("button", { name: "Voltar sem ativar", exact: true })

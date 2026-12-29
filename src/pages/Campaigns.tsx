@@ -42,6 +42,7 @@ export function Campaigns({ org }: { org: string | null }) {
   );
   const manage = useManager(org);
   const [enabled, setEnabled] = useState(false);
+  const [readinessChecked, setReadinessChecked] = useState(false);
   const [serverManage, setServerManage] = useState<boolean | null>(null);
   const [activationClock, setActivationClock] = useState(() => Date.now());
   useEffect(() => {
@@ -68,10 +69,12 @@ export function Campaigns({ org }: { org: string | null }) {
     setReadinessError("");
     setServerManage(null);
     setEnabled(false);
+    setReadinessChecked(false);
     if (org)
       void operations("readiness", { organization_id: org })
         .then((r) => {
           if (live) {
+            setReadinessChecked(true);
             setEnabled(
               r.campaigns_enabled === true || r.outbound_enabled === true,
             );
@@ -432,14 +435,16 @@ export function Campaigns({ org }: { org: string | null }) {
           />
         )}
       </section>
-      <div className="notice mt">
-        <ShieldCheck size={18} />
-        <span>
-          {enabled
-            ? "Envios habilitados no backend. Cada campanha exige ativação explícita; a fila respeita consentimento, agendamento e pausas."
-            : "Envios bloqueados no backend. Configure Meta, webhook e agendador para liberar campanhas. Rascunhos e relatórios continuam disponíveis."}
-        </span>
-      </div>
+      {readinessChecked && !enabled && (
+        <div className="notice error mt" role="alert">
+          <ShieldCheck size={18} />
+          <span>
+            O envio de campanhas está desativado. Peça ao administrador para
+            liberar essa função. Você pode continuar salvando rascunhos e
+            consultando os resultados.
+          </span>
+        </div>
+      )}
       <Dialog
         open={!!detail}
         onOpenChange={(o) => {
