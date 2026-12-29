@@ -4999,3 +4999,98 @@ a.depth-card:hover {
   left: 0;
   right: auto;
 }
+
+.chat-view-toggle {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+}
+.chat-view-toggle button {
+  flex: 1;
+  min-height: 35px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.chat-view-toggle button[aria-pressed="true"] {
+  background: var(--green-soft);
+  color: var(--green);
+  border-color: var(--green);
+}
+.chat-view-explanation {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+  padding: 7px 18px 0;
+  margin: 0;
+}
+.chat-template-message {
+  max-width: 370px;
+  min-width: min(240px, 100%);
+}
+.chat-template-message > a img {
+  display: block;
+  max-height: 320px;
+  max-width: 100%;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  object-fit: contain;
+}
+.chat-template-message > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.6;
+  margin-bottom: 8px;
+}
+.chat-template-message .chat-template-header {
+  font-weight: 700;
+}
+.chat-template-message .chat-template-footer {
+  font-size: 12px;
+  color: var(--muted);
+}
+.chat-template-message .chat-template-incomplete {
+  font-size: 12px;
+}
+.chat-template-source {
+  display: block;
+  font-size: 9px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 9px 0 4px;
+  overflow-wrap: anywhere;
+}
+.chat-template-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.chat-template-buttons a,
+.chat-template-buttons span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--green);
+  padding: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.chat-template-image-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 15px;
+  font-size: 12px;
+  color: var(--muted);
+  background: #00000005;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}

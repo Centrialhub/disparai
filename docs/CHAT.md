@@ -47,3 +47,11 @@ A credencial fica em memória e nunca é incluída no relatório. Uma falha com 
 Os testes locais usam banco descartável e interceptação das APIs no navegador. Incluem isolamento por empresa, RLS, contexto de resposta, reação, idempotência, janela de atendimento, armazenamento privado, formatos/limites de arquivo, mobile sem rolagem horizontal, persistência de rascunhos, erro de envio, permissão de microfone negada e gravação real em MP3 com fonte de teste silenciosa.
 
 Nenhuma mensagem real foi enviada para validar esta mudança. A validação ponta a ponta contra Meta/Storage em produção continua pendente da publicação administrativa e de teste autorizado para um destinatário específico.
+
+## Histórico das campanhas e filtro de respostas
+
+A caixa de entrada abre em **Com resposta**, usando `last_customer_message_at` preenchido por uma mensagem recebida. Confirmação de entrega/leitura de um disparo não conta como resposta. **Todas / disparos** inclui os contatos ainda sem resposta. A escolha é preservada neste navegador por empresa; filtros de situação, responsável, número e busca continuam funcionando em conjunto. A chegada de uma resposta faz a conversa aparecer pela atualização em tempo real ou periódica existente. Nenhum registro é excluído ou arquivado ao trocar de visão.
+
+As mensagens antigas de campanha guardam referências ao template e à campanha. O chat recupera o corpo, as variáveis numéricas, o cabeçalho, o rodapé, os rótulos e links dos botões desses registros. A imagem da campanha usa a referência `HEADER_MEDIA_ASSET` e um download autenticado do bucket privado já existente, sem preparar mídia nem chamar envio. URLs Blob locais são liberadas ao sair. Essa visualização não depende da migration 24 nem das novas funções de anexos.
+
+Limite do histórico antigo: não existe cópia imutável do payload completo em cada mensagem de campanha. A identificação “conteúdo da campanha” explica essa origem; alterações posteriores do template/campanha podem afetar a reconstrução. Campos ou imagem ausentes mostram indisponibilidade, sem preencher dados fictícios. Botões de resposta rápida são exibidos como rótulos; abrir o histórico não envia respostas.

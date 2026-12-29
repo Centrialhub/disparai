@@ -86,7 +86,7 @@ export function chatText(m: Row): string {
       video: "Vídeo",
       document: "Documento",
       sticker: "Figurinha",
-      template: "Template oficial enviado",
+      template: "Mensagem de campanha",
       reaction: "Reação",
     }[String(m.type)] ??
     "Mensagem"

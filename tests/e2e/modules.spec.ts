@@ -2831,3 +2831,171 @@ test("chat grava voz em MP3, permite ouvir antes de enviar e encerra o microfone
     ),
   ).toBe(false);
 });
+
+test("caixa de entrada oculta disparos sem resposta por padrão, alterna a visão e preserva a escolha", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  const lead = "88888888-8888-4888-8888-888888888888";
+  tables.contacts.push({
+    ...tables.contacts[0],
+    id: lead,
+    name: "Lead sem resposta",
+  });
+  tables.conversations.push({
+    ...tables.conversations[0],
+    id: "99999999-9999-4999-8999-999999999999",
+    contact_id: lead,
+    last_customer_message_at: null,
+    unread_count: 0,
+  });
+  await page.goto("/conversas");
+  const replied = page.getByRole("button", {
+    name: "Com resposta",
+    exact: true,
+  });
+  const all = page.getByRole("button", {
+    name: "Todas / disparos",
+    exact: true,
+  });
+  await expect(replied).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: /Contato autorizado/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Lead sem resposta/ }),
+  ).toHaveCount(0);
+  await all.click();
+  await expect(
+    page.getByRole("button", { name: /Lead sem resposta/ }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: /Lead sem resposta/ }),
+  ).toBeVisible();
+  await replied.click();
+  await expect(
+    page.getByRole("button", { name: /Lead sem resposta/ }),
+  ).toHaveCount(0);
+  tables.conversations[1].last_customer_message_at = new Date().toISOString();
+  await page
+    .getByRole("button", { name: "Atualizar conversas", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: /Lead sem resposta/ }),
+  ).toBeVisible();
+  expect(
+    calls.some((c) =>
+      ["enqueue_reply", "enqueue_chat_message", "campaign.prepare"].includes(
+        c.name,
+      ),
+    ),
+  ).toBe(false);
+});
+
+test("histórico mostra texto, variáveis, imagem privada e botões da campanha sem renovar backend nem enviar mensagens", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  const asset = "77777777-7777-4777-8777-777777777777";
+  const campaign = "88888888-8888-4888-8888-888888888888";
+  const path = `${org}/campaigns/99999999-9999-4999-8999-999999999999.png`;
+  tables.templates[0].components = [
+    { type: "HEADER", format: "IMAGE" },
+    { type: "BODY", text: "Olá {{1}}! Conheça nosso lote na Zona Sul." },
+    { type: "FOOTER", text: "Cazza Imóveis" },
+    {
+      type: "BUTTONS",
+      buttons: [
+        { type: "QUICK_REPLY", text: "Tenho interesse" },
+        { type: "URL", text: "Ver oferta", url: "https://example.com/oferta" },
+      ],
+    },
+  ];
+  tables.campaigns = [
+    {
+      id: campaign,
+      organization_id: org,
+      name: "Lote Zona Sul",
+      variables: { BODY_1: "Ana", HEADER_MEDIA_ASSET: asset },
+    },
+  ];
+  tables.campaign_media = [
+    { id: asset, organization_id: org, storage_path: path },
+  ];
+  tables.messages = [
+    {
+      ...tables.messages[0],
+      direction: "outbound",
+      type: "template",
+      status: "delivered",
+      content: { template_id: template, campaign_id: campaign },
+    },
+  ];
+  const imageReads: string[] = [];
+  await page.route("**/storage/v1/object/**", (route) => {
+    expect(route.request().method()).toBe("GET");
+    expect(route.request().url()).toContain(path);
+    expect(route.request().headers().authorization).toBe(
+      "Bearer e2e-access-token",
+    );
+    imageReads.push(route.request().url());
+    return route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY1sAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/conversas");
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  await expect(
+    page.getByText("Olá Ana! Conheça nosso lote na Zona Sul.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".chat-template-footer")).toHaveText(
+    "Cazza Imóveis",
+  );
+  await expect(
+    page.getByText("Tenho interesse", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver oferta" })).toHaveAttribute(
+    "href",
+    "https://example.com/oferta",
+  );
+  const image = page.getByRole("img", { name: "Imagem da campanha enviada" });
+  await expect(image).toHaveAttribute("src", /^blob:/);
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(
+    page.getByText("Template oficial enviado", { exact: true }),
+  ).toHaveCount(0);
+  expect(imageReads).toHaveLength(1);
+  expect(
+    calls.some((c) =>
+      [
+        "media.prepare",
+        "chat.media.prepare",
+        "enqueue_reply",
+        "enqueue_chat_message",
+        "campaign.prepare",
+      ].includes(c.name),
+    ),
+  ).toBe(false);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "/workspace/scratch/template-history-mobile.png",
+    fullPage: true,
+  });
+  await page.reload();
+  await expect(
+    page.getByText("Olá Ana! Conheça nosso lote na Zona Sul.", { exact: true }),
+  ).toBeVisible();
+});

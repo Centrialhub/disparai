@@ -50,6 +50,8 @@ import {
 import { EmojiPicker } from "../components/chat/EmojiPicker";
 import { VoiceRecorder } from "../components/chat/VoiceRecorder";
 import { ChatMedia } from "../components/chat/ChatMedia";
+import { TemplateMessage } from "../components/chat/TemplateMessage";
+import { historicalTemplate, conversationHasReply } from "../lib/chat-template";
 import { ConversationDetails } from "../components/chat/ConversationDetails";
 const reactionOptions = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 function ChatText({ text }: { text: string }) {
@@ -79,6 +81,47 @@ export function Inbox({ org }: { org: string | null }) {
     { rows: agents } = useRows("ai_agents", org),
     { rows: members } = useRows("organization_members", org),
     { rows: notes, refresh: refreshNotes } = useRows("conversation_notes", org);
+  const {
+      rows: templates,
+      loading: templatesLoading,
+      refresh: refreshTemplates,
+    } = useRows("templates", org),
+    {
+      rows: campaigns,
+      loading: campaignsLoading,
+      refresh: refreshCampaigns,
+    } = useRows("campaigns", org);
+  const [view, setView] = useState<{
+    org: string | null;
+    mode: "replied" | "all";
+  }>({ org: null, mode: "replied" });
+  const viewMode = view.org === org ? view.mode : "replied";
+  useEffect(() => {
+    let mode: "replied" | "all" = "replied";
+    try {
+      if (org && localStorage.getItem(`disparai:inbox-view:${org}`) === "all")
+        mode = "all";
+    } catch {
+      /* Preference storage is optional. */
+    }
+    setView({ org, mode });
+  }, [org]);
+  function chooseView(mode: "replied" | "all") {
+    setView({ org, mode });
+    try {
+      if (org) localStorage.setItem(`disparai:inbox-view:${org}`, mode);
+    } catch {
+      /* Preference storage is optional. */
+    }
+  }
+  function messageText(message: Row) {
+    if (message.type !== "template") return chatText(message);
+    const t = historicalTemplate(message, templates, campaigns);
+    return (
+      t.sections.map((s) => s.text).join("\n\n") ||
+      "Conteúdo da campanha indisponível no histórico"
+    );
+  }
   const [params, setParams] = useSearchParams();
   const selected = params.get("conversa");
   const [filter, setFilter] = useState("all"),
@@ -343,6 +386,7 @@ export function Inbox({ org }: { org: string | null }) {
   const filtered = conversations
     .filter(
       (c) =>
+        (viewMode === "all" || conversationHasReply(c)) &&
         (filter === "all" ||
           (filter === "unread" && Number(c.unread_count) > 0) ||
           (filter === "mine" && c.assigned_to === userId) ||
@@ -550,7 +594,7 @@ export function Inbox({ org }: { org: string | null }) {
           <div>
             <span className="chat-eyebrow">ATENDIMENTO</span>
             <h1>
-              Conversas<span aria-hidden="true">{conversations.length}</span>
+              Conversas<span aria-hidden="true">{filtered.length}</span>
             </h1>
           </div>
           <button
@@ -559,13 +603,42 @@ export function Inbox({ org }: { org: string | null }) {
             aria-label="Atualizar conversas"
             disabled={!org}
             onClick={() => {
-              void refresh();
+              void Promise.all([
+                refresh(),
+                refreshTemplates(),
+                refreshCampaigns(),
+              ]);
               setRevision((v) => v + 1);
             }}
           >
             <RefreshCw size={20} />
           </button>
         </header>
+        <div
+          className="chat-view-toggle"
+          role="group"
+          aria-label="Exibição da caixa de entrada"
+        >
+          <button
+            type="button"
+            aria-pressed={viewMode === "replied"}
+            onClick={() => chooseView("replied")}
+          >
+            Com resposta
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === "all"}
+            onClick={() => chooseView("all")}
+          >
+            Todas / disparos
+          </button>
+        </div>
+        <p className="chat-view-explanation">
+          {viewMode === "replied"
+            ? "Somente contatos que já enviaram mensagem."
+            : "Inclui disparos que ainda não receberam resposta."}
+        </p>
         <div className="chat-list-search">
           <SearchBox
             value={search}
@@ -701,8 +774,16 @@ export function Inbox({ org }: { org: string | null }) {
             })
           ) : (
             <Empty
-              title="Nenhuma conversa"
-              description="As conversas aparecem quando uma mensagem chega ao número oficial."
+              title={
+                viewMode === "replied"
+                  ? "Nenhuma resposta por aqui"
+                  : "Nenhuma conversa"
+              }
+              description={
+                viewMode === "replied"
+                  ? "As conversas aparecem quando o contato responde. Para acompanhar os envios, selecione Todas / disparos."
+                  : "As conversas aparecem após um envio oficial ou uma mensagem recebida."
+              }
               icon={<MessagesSquare size={30} />}
             />
           )}
@@ -751,7 +832,11 @@ export function Inbox({ org }: { org: string | null }) {
                   className="chat-icon-button"
                   aria-label="Atualizar conversa"
                   onClick={() => {
-                    void refresh();
+                    void Promise.all([
+                      refresh(),
+                      refreshTemplates(),
+                      refreshCampaigns(),
+                    ]);
                     setRevision((v) => v + 1);
                   }}
                 >
@@ -932,7 +1017,9 @@ export function Inbox({ org }: { org: string | null }) {
                             onClick={() => {
                               void (
                                 navigator.clipboard
-                                  ? navigator.clipboard.writeText(chatText(m))
+                                  ? navigator.clipboard.writeText(
+                                      messageText(m),
+                                    )
                                   : Promise.reject(
                                       new Error("Clipboard unavailable"),
                                     )
@@ -984,7 +1071,7 @@ export function Inbox({ org }: { org: string | null }) {
                                 ? "Você"
                                 : String(contact?.name ?? "Contato")}
                             </b>
-                            <span>{chatText(quote)}</span>
+                            <span>{messageText(quote)}</span>
                           </div>
                         )}
                         {media && org && (
@@ -995,17 +1082,29 @@ export function Inbox({ org }: { org: string | null }) {
                             enabled={caps.media}
                           />
                         )}
-                        {(!media ||
-                          (typeof (m.content as { text?: unknown }).text ===
-                            "string" &&
-                            (m.content as { text: string }).text) ||
-                          (m.content as Record<string, { caption?: string }>)[
-                            String(m.type)
-                          ]?.caption) && (
-                          <p>
-                            <ChatText text={chatText(m)} />
-                          </p>
+                        {m.type === "template" && org && (
+                          <TemplateMessage
+                            org={org}
+                            template={historicalTemplate(
+                              m,
+                              templates,
+                              campaigns,
+                            )}
+                            loading={templatesLoading || campaignsLoading}
+                          />
                         )}
+                        {m.type !== "template" &&
+                          (!media ||
+                            (typeof (m.content as { text?: unknown }).text ===
+                              "string" &&
+                              (m.content as { text: string }).text) ||
+                            (m.content as Record<string, { caption?: string }>)[
+                              String(m.type)
+                            ]?.caption) && (
+                            <p>
+                              <ChatText text={messageText(m)} />
+                            </p>
+                          )}
                         <div
                           className={`chat-message-meta ${m.status === "read" ? "is-read" : ""}`}
                         >
@@ -1103,7 +1202,7 @@ export function Inbox({ org }: { org: string | null }) {
                         ? "você"
                         : String(contact?.name ?? "contato")}
                     </b>
-                    <span>{chatText(replyTo)}</span>
+                    <span>{messageText(replyTo)}</span>
                   </div>
                   <button
                     type="button"
