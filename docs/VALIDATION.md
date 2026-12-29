@@ -8,8 +8,8 @@ O relatório completo está em [AUDITORIA.md](AUDITORIA.md), incluindo matriz de
 | Vitest                    | 50 testes de contatos, importação, configuração pública e segurança                                                                                                   |
 | Node                      | 21 testes dos instaladores e proteções da API administrativa                                                                                                          |
 | Deno                      | 34 testes de gateway, operações protegidas, worker bloqueado, assinatura Meta, payload e parsers PDF/DOCX                                                             |
-| PostgreSQL 17             | 52 verificações agrupadas; isolamento, permissões, concorrência com sessões distintas, fila, idempotência, conhecimento, relatórios, pausa da IA e atendimento humano |
-| Playwright                | 32 testes; todas as rotas, persistência com API simulada, CSV/XLSX, controle humano, automações, permissões e responsividade                                          |
+| PostgreSQL 17             | 53 verificações agrupadas; isolamento, permissões, concorrência com sessões distintas, fila, idempotência, conhecimento, relatórios, pausa da IA e atendimento humano |
+| Playwright                | 36 testes; todas as rotas, persistência com API simulada, CSV/XLSX, controle humano, automações, permissões e responsividade                                          |
 | Supabase remoto           | Metadados, RLS, migrations, funções e Cron; fixtures transacionais revertidas; saúde sem processamento                                                                |
 | Vercel                    | Smoke separado de configuração pública, login e proteção das rotas privadas                                                                                           |
 
@@ -34,3 +34,5 @@ Atualização de listas: o fluxo Playwright acrescenta um contato manual, edita 
 Duas sessões independentes também executam a mesma atualização de lista simultaneamente: apenas uma aplica o lote, a outra recebe o resultado idempotente, e existe um único contato, vínculo e registro privado da solicitação.
 
 Ações de campanha: Playwright verifica Enviar agora com cancelamento/confirmar, ausência de submissão antes da confirmação, agendamento futuro, bloqueio de data ausente e bloqueio com zero autorizações mantendo o rascunho disponível. PostgreSQL verifica consulta de quantidades, submissão e fila idempotentes, rollback sem rascunho parcial, exclusão sem consentimento, isolamento, ausência de claim antecipado e claim apenas quando o horário chega. Deno verifica que a liberação de campanhas não libera geração/respostas de IA e que listas grandes usam limite de corpo próprio sem ampliar os outros endpoints. Os testes não chamam o envio real da Meta.
+
+Autorizações de listas: migration 202612280021, testes SQL de base com 105 contatos, isolamento entre empresas, bloqueio de atendente, declaração obrigatória, preservação de descadastros/revogações, repetição idempotente, reversão de importação inválida e atualização restrita aos contatos do arquivo. Os testes de interface usam API simulada; não houve registro de autorizações em listas reais nem disparos durante essa implementação.

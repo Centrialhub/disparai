@@ -109,6 +109,60 @@ async function backend(
     tables.connections = [];
   }
   const calls: { name: string; body: RecordData }[] = [];
+  const applyListConsent = (
+    body: RecordData,
+    listId: string,
+    phones?: unknown[],
+  ) => {
+    if (body.confirmed !== true) throw new Error("Confirmação obrigatória");
+    let registered = 0,
+      already_authorized = 0,
+      excluded = 0;
+    const ids = (tables.contact_list_members ?? [])
+      .filter((m) => m.list_id === listId)
+      .map((m) => m.contact_id);
+    const leads = tables.contacts.filter(
+      (c) => ids.includes(c.id) && (!phones || phones.includes(c.phone)),
+    );
+    for (const c of leads) {
+      if (
+        (tables.opt_outs ?? []).some((o) => o.contact_id === c.id) ||
+        tables.contact_consents.some(
+          (cc) => cc.contact_id === c.id && cc.revoked_at,
+        )
+      ) {
+        excluded++;
+        continue;
+      }
+      if (
+        tables.contact_consents.some(
+          (cc) => cc.contact_id === c.id && !cc.revoked_at,
+        )
+      ) {
+        already_authorized++;
+        continue;
+      }
+      tables.contact_consents.push(
+        row({
+          contact_id: c.id,
+          source: body.consent_source,
+          evidence: body.consent_evidence,
+          granted_at: new Date().toISOString(),
+          revoked_at: null,
+          recorded_by: user,
+        }),
+      );
+      registered++;
+    }
+    return {
+      list_id: listId,
+      total: leads.length,
+      registered,
+      already_authorized,
+      excluded,
+    };
+  };
+
   await page.route(
     "https://benxvkkscvnouuosdtyx.supabase.co/**",
     async (route) => {
@@ -351,11 +405,18 @@ async function backend(
           );
           return route.fulfill({ json: id });
         }
-        if (name === "import_contact_list") {
+        if (name === "confirm_list_consent")
+          return route.fulfill({
+            json: applyListConsent(body, String(body.list_id)),
+          });
+        if (
+          name === "import_contact_list" ||
+          (name === "import_authorized_contact_list" && !body.list_id)
+        ) {
           tables.contact_lists ??= [];
           tables.contact_list_members ??= [];
           const previous = tables.contact_lists.find(
-            (l) => l.import_key === body.import_id,
+            (l) => l.import_key === (body.import_id ?? body.request_id),
           );
           if (previous)
             return route.fulfill({
@@ -367,7 +428,7 @@ async function backend(
               id,
               name: body.list_name,
               source_filename: body.filename,
-              import_key: body.import_id,
+              import_key: body.import_id ?? body.request_id,
             }),
           );
           for (const entry of body.entries as RecordData[]) {
@@ -390,10 +451,22 @@ async function backend(
               list_id: id,
               total: tables.contact_list_members.filter((m) => m.list_id === id)
                 .length,
+              ...(name === "import_authorized_contact_list"
+                ? {
+                    consent: applyListConsent(
+                      body,
+                      id,
+                      (body.entries as RecordData[]).map((e) => e.phone),
+                    ),
+                  }
+                : {}),
             },
           });
         }
-        if (name === "merge_contact_list") {
+        if (
+          name === "merge_contact_list" ||
+          (name === "import_authorized_contact_list" && body.list_id)
+        ) {
           const id = body.list_id as string;
           tables.contact_list_members ??= [];
           let created = 0,
@@ -435,6 +508,15 @@ async function backend(
               added,
               total: tables.contact_list_members.filter((m) => m.list_id === id)
                 .length,
+              ...(name === "import_authorized_contact_list"
+                ? {
+                    consent: applyListConsent(
+                      body,
+                      id,
+                      (body.entries as RecordData[]).map((e) => e.phone),
+                    ),
+                  }
+                : {}),
             },
           });
         }
@@ -447,9 +529,11 @@ async function backend(
               .filter((c) => ids.includes(c.id))
               .map((c) => ({
                 ...c,
-                authorized: tables.contact_consents.some(
-                  (cc) => cc.contact_id === c.id && !cc.revoked_at,
-                ),
+                authorized:
+                  !(tables.opt_outs ?? []).some((o) => o.contact_id === c.id) &&
+                  tables.contact_consents.some(
+                    (cc) => cc.contact_id === c.id && !cc.revoked_at,
+                  ),
               })),
           });
         }
@@ -1671,4 +1755,165 @@ test("Ativar envio explica zero autorizações e preserva rascunho sem chamada d
   ).toBeDisabled();
   expect(calls.some((c) => c.name === "campaign.prepare")).toBe(false);
   expect(tables.campaigns[0].status).toBe("draft");
+});
+
+test("importação registra autorização declarada com origem e evidência e mantém descadastrados excluídos", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  tables.contact_consents = [];
+  tables.opt_outs = [
+    { id: crypto.randomUUID(), organization_id: org, contact_id: contact },
+  ];
+  await page.goto("/campanhas/nova");
+  await page
+    .getByRole("button", { name: "Importar lista para esta campanha" })
+    .click();
+  await page.getByLabel("Selecionar planilha").setInputFiles({
+    name: "leads-autorizados.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "nome,telefone\nLead com aceite,+5511888888888\nDescadastrado,+5511999999999",
+    ),
+  });
+  const dialog = page.getByRole("dialog", { name: "Importar contatos" });
+  const checkbox = dialog.getByLabel(
+    "Estes leads já autorizaram receber mensagens pelo WhatsApp",
+  );
+  await expect(checkbox).not.toBeChecked();
+  await checkbox.check();
+  await expect(
+    dialog.getByRole("button", { name: "Importar contatos válidos" }),
+  ).toBeDisabled();
+  await dialog.getByLabel("Origem da autorização").fill("Formulário imóveis");
+  await dialog
+    .getByLabel("Referência da autorização")
+    .fill(
+      "Campanha janeiro; formulário exemplo.com/leads com aceite para WhatsApp",
+    );
+  await dialog
+    .getByRole("button", { name: "Importar contatos válidos" })
+    .click();
+  await expect(page.getByText("1 autorizados", { exact: true })).toBeVisible();
+  expect(tables.contact_consents).toHaveLength(1);
+  expect(tables.contact_consents[0].source).toBe("Formulário imóveis");
+  const imported = calls.find(
+    (c) => c.name === "import_authorized_contact_list",
+  );
+  expect(imported?.body.confirmed).toBe(true);
+  expect(
+    calls.some((c) => ["campaign.submit", "campaign.prepare"].includes(c.name)),
+  ).toBe(false);
+  await page.goto("/contatos?view=lists");
+  await page
+    .getByRole("button", { name: /Abrir leads de leads-autorizados/ })
+    .click();
+  await page.reload();
+  await expect(
+    page.getByText("Lead com aceite", { exact: true }),
+  ).toBeVisible();
+});
+
+test("lista existente confirma toda a base além da página e busca sem reativar revogação ou descadastro", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page);
+  const list = crypto.randomUUID();
+  tables.contact_consents = [];
+  tables.contacts = Array.from({ length: 105 }, (_, i) => ({
+    id: crypto.randomUUID(),
+    organization_id: org,
+    name: `Lead ${i + 1}`,
+    phone: `+55118888${String(i).padStart(5, "0")}`,
+  }));
+  tables.contact_lists = [
+    {
+      id: list,
+      organization_id: org,
+      name: "Base já importada",
+      created_at: new Date().toISOString(),
+    },
+  ];
+  tables.contact_list_members = tables.contacts.map((c) => ({
+    id: crypto.randomUUID(),
+    organization_id: org,
+    list_id: list,
+    contact_id: c.id,
+  }));
+  tables.opt_outs = [
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      contact_id: tables.contacts[0].id,
+    },
+  ];
+  tables.contact_consents = [
+    {
+      id: crypto.randomUUID(),
+      organization_id: org,
+      contact_id: tables.contacts[1].id,
+      revoked_at: new Date().toISOString(),
+    },
+  ];
+  await page.goto(`/contatos?view=lists&audience=${list}`);
+  await page.getByPlaceholder("Buscar nesta base").fill("Lead 1");
+  await page
+    .getByRole("button", {
+      name: "Confirmar autorizações da lista",
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Confirmar autorizações da lista",
+  });
+  await expect(
+    dialog.getByRole("button", { name: "Registrar autorizações da lista" }),
+  ).toBeDisabled();
+  expect(calls.some((c) => c.name === "confirm_list_consent")).toBe(false);
+  await dialog
+    .getByLabel("Estes leads já autorizaram receber mensagens pelo WhatsApp")
+    .check();
+  await dialog.getByLabel("Origem da autorização").fill("Campanha de leads");
+  await dialog
+    .getByLabel("Referência da autorização")
+    .fill("Formulário de cadastro com aceite para receber WhatsApp");
+  await dialog
+    .getByRole("button", { name: "Registrar autorizações da lista" })
+    .click();
+  await expect(dialog.getByRole("status")).toContainText(
+    "103 autorizações registradas",
+  );
+  await expect(dialog.getByRole("status")).toContainText("2 excluídos");
+  await expect(dialog.getByRole("status")).toContainText("105");
+  await dialog.getByRole("button", { name: "Concluir", exact: true }).click();
+  await page.reload();
+  expect(tables.contact_consents.filter((c) => !c.revoked_at)).toHaveLength(
+    103,
+  );
+  await page.goto("/campanhas/nova");
+  await page
+    .getByRole("combobox", { name: "Base de leads da campanha" })
+    .selectOption(list);
+  await expect(
+    page.getByText("103 autorizados", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: "Confirmar autorizações da lista",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Confirmar autorizações da lista" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(
+    page.getByText("105 selecionados", { exact: true }),
+  ).toBeVisible();
+  expect(calls.filter((c) => c.name === "confirm_list_consent")).toHaveLength(
+    1,
+  );
+  expect(
+    calls.some((c) => ["campaign.submit", "campaign.prepare"].includes(c.name)),
+  ).toBe(false);
 });

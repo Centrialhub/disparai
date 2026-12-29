@@ -1,3 +1,4 @@
+import { ListConsentDialog } from "./ListConsentDialog";
 import { ImportContacts } from "./ImportContacts";
 import { ListContactForm } from "./ListContactForm";
 import { useEffect, useState } from "react";
@@ -12,10 +13,12 @@ export function ContactAudiences({
   org,
   kind,
   onManage,
+  onConsentsChanged,
 }: {
   org: string | null;
   kind: "campaigns" | "lists";
   onManage: (row: Row) => void;
+  onConsentsChanged: () => Promise<void>;
 }) {
   const canEditList = useManager(org);
   const [params, setParams] = useSearchParams();
@@ -28,6 +31,7 @@ export function ContactAudiences({
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [consentOpen, setConsentOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false),
     [manualOpen, setManualOpen] = useState(false),
     [editing, setEditing] = useState<Row | null>(null);
@@ -83,6 +87,19 @@ export function ContactAudiences({
     <section className="panel mt contact-audiences">
       {kind === "lists" && audience && (
         <>
+          {consentOpen && (
+            <ListConsentDialog
+              key={audience}
+              org={org}
+              listId={audience}
+              listName={String(current?.name ?? "Lista selecionada")}
+              onClose={() => setConsentOpen(false)}
+              onSaved={async () => {
+                setRetry((v) => v + 1);
+                await onConsentsChanged();
+              }}
+            />
+          )}
           <ImportContacts
             key={`merge:${audience}`}
             open={mergeOpen}
@@ -94,6 +111,7 @@ export function ContactAudiences({
               name: String(current?.name ?? "Lista selecionada"),
             }}
             onSaved={async () => {
+              await onConsentsChanged();
               setSearch("");
               setPage(0);
               setRetry((v) => v + 1);
@@ -195,6 +213,13 @@ export function ContactAudiences({
                 onClick={() => setMergeOpen(true)}
               >
                 Importar atualização
+              </Button>
+              <Button
+                variant="outline"
+                disabled={loading || !current || !canEditList}
+                onClick={() => setConsentOpen(true)}
+              >
+                Confirmar autorizações da lista
               </Button>
             </>
           )}

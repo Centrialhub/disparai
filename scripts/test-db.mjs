@@ -646,6 +646,16 @@ try {
     "ativação de campanha: confirmação, idempotência, exclusão sem consentimento e execução somente no horário",
     () => {},
   );
+  await admin.query(
+    readFileSync(
+      new URL("../supabase/tests/list_consent.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  ok(
+    "autorizações em lote: confirmação, lista completa, descadastros, atomicidade, repetição e isolamento",
+    () => {},
+  );
   const mergeOrg = randomUUID(),
     mergeList = randomUUID(),
     mergeRequest = randomUUID();

@@ -105,6 +105,7 @@ export function Contacts({ org }: { org: string | null }) {
           key={`${org}:${section}`}
           org={org}
           kind={section === "campaigns" ? "campaigns" : "lists"}
+          onConsentsChanged={refreshConsents}
           onManage={(row) => {
             setSelected(row);
             setConsentOpen(true);
@@ -498,7 +499,7 @@ export function Contacts({ org }: { org: string | null }) {
         org={org}
         existing={rows.map((r) => String(r.phone))}
         onSaved={async (result) => {
-          await refresh();
+          await Promise.all([refresh(), refreshConsents()]);
           setParams({ view: "lists", audience: result.list_id });
         }}
       />

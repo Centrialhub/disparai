@@ -1,4 +1,9 @@
 import {
+  ConsentConfirmation,
+  emptyDeclaration,
+  validDeclaration,
+} from "./ConsentConfirmation";
+import {
   contactTable,
   parseContactCsv,
   importMapping,
@@ -30,6 +35,7 @@ export function ImportContacts({
   initialName?: string;
   targetList?: { id: string; name: string };
 }) {
+  const [declaration, setDeclaration] = useState(emptyDeclaration);
   const [listName, setListName] = useState("");
   const [filename, setFilename] = useState("");
   const importId = useRef(crypto.randomUUID());
@@ -53,6 +59,7 @@ export function ImportContacts({
   async function load(file: File) {
     const request = ++fileRequest.current;
     setReading(true);
+    setDeclaration(emptyDeclaration());
     setUpdateExisting(false);
     setFilename(file.name);
     setRows([]);
@@ -101,7 +108,7 @@ export function ImportContacts({
         if (!busy) onOpenChange(value);
       }}
       title={targetList ? "Atualizar lista existente" : "Importar contatos"}
-      description="CSV ou XLSX, até 5 MB e 5.000 linhas. O arquivo não concede consentimento."
+      description="CSV ou XLSX, até 5 MB e 5.000 linhas. Você pode confirmar autorizações já obtidas ao importar."
     >
       {importError && (
         <p className="notice error" role="alert">
@@ -322,9 +329,14 @@ export function ImportContacts({
                 </small>
               </details>
             )}
+            <ConsentConfirmation
+              value={declaration}
+              onChange={setDeclaration}
+            />
             <Button
               disabled={
                 busy ||
+                (declaration.confirmed && !validDeclaration(declaration)) ||
                 (nameKey !== "" && nameKey === phoneKey) ||
                 (!targetList && listName.trim().length < 3) ||
                 !checked.some((r) => r.valid)
@@ -382,32 +394,56 @@ export function ImportContacts({
                       return entry;
                     },
                   );
+                  if (declaration.confirmed && !validDeclaration(declaration))
+                    throw new Error(
+                      "Informe a origem e a referência da autorização.",
+                    );
                   const result = await callRpc(
-                    targetList ? "merge_contact_list" : "import_contact_list",
-                    targetList
+                    declaration.confirmed
+                      ? "import_authorized_contact_list"
+                      : targetList
+                        ? "merge_contact_list"
+                        : "import_contact_list",
+                    declaration.confirmed
                       ? {
-                          org,
-                          list_id: targetList.id,
-                          entries,
-                          request_id: importId.current,
-                          update_existing: updateExisting,
-                          filename,
-                        }
-                      : {
                           org,
                           list_name: listName.trim(),
                           entries,
-                          import_id: importId.current,
+                          request_id: importId.current,
                           filename,
-                        },
+                          list_id: targetList?.id ?? null,
+                          update_existing: updateExisting,
+                          confirmed: true,
+                          consent_source: declaration.source.trim(),
+                          consent_evidence: declaration.evidence.trim(),
+                        }
+                      : targetList
+                        ? {
+                            org,
+                            list_id: targetList.id,
+                            entries,
+                            request_id: importId.current,
+                            update_existing: updateExisting,
+                            filename,
+                          }
+                        : {
+                            org,
+                            list_name: listName.trim(),
+                            entries,
+                            import_id: importId.current,
+                            filename,
+                          },
                   );
                   await onSaved(result);
                   toast.success(
-                    targetList
-                      ? `Lista atualizada: ${result.added ?? 0} adicionados e ${result.updated ?? 0} cadastros atualizados.`
-                      : "Lista importada e salva. Nenhum consentimento foi presumido.",
+                    declaration.confirmed
+                      ? `Lista salva: ${result.consent.registered} autorizações registradas, ${result.consent.already_authorized} já autorizados e ${result.consent.excluded} excluídos por descadastro ou revogação.`
+                      : targetList
+                        ? `Lista atualizada: ${result.added ?? 0} adicionados e ${result.updated ?? 0} cadastros atualizados.`
+                        : "Lista importada e salva. Nenhum consentimento foi presumido.",
                   );
                   onOpenChange(false);
+                  setDeclaration(emptyDeclaration());
                   setRows([]);
                   setPasted("");
                   setPasteOpen(false);

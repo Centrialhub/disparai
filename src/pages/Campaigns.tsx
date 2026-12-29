@@ -1,3 +1,4 @@
+import { ListConsentDialog } from "../components/ListConsentDialog";
 import { ListContactForm } from "../components/ListContactForm";
 import { ImportContacts } from "../components/ImportContacts";
 import { useEffect, useRef, useState } from "react";
@@ -818,6 +819,7 @@ export function CampaignWizard({ org }: { org: string | null }) {
   const [importOpen, setImportOpen] = useState(false);
   const [audienceId, setAudienceId] = useState("");
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [listConsentOpen, setListConsentOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [editContact, setEditContact] = useState<Row | null>(null);
   const [audienceContacts, setAudienceContacts] = useState<Row[]>([]);
@@ -1125,6 +1127,20 @@ export function CampaignWizard({ org }: { org: string | null }) {
       />
       {audienceId && (
         <>
+          {listConsentOpen && (
+            <ListConsentDialog
+              org={org}
+              listId={audienceId}
+              listName={String(
+                lists.find((l) => l.id === audienceId)?.name ??
+                  "Lista selecionada",
+              )}
+              onClose={() => setListConsentOpen(false)}
+              onSaved={async () => {
+                await loadAudience(audienceId, true);
+              }}
+            />
+          )}
           <ImportContacts
             key={`merge:${audienceId}`}
             open={mergeOpen}
@@ -1261,6 +1277,13 @@ export function CampaignWizard({ org }: { org: string | null }) {
                   >
                     <Upload size={16} />
                     Importar atualização
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={!canEditList || baseBusy}
+                    onClick={() => setListConsentOpen(true)}
+                  >
+                    Confirmar autorizações da lista
                   </Button>
                 </div>
               )}

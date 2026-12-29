@@ -1,0 +1,42 @@
+begin;
+create function pg_temp.check_list_consent(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'FAIL: %',label;end if;end$$;
+insert into auth.users(id) values('a1212121-1212-4212-8212-121212121212'),('a1313131-1313-4313-8313-131313131313');
+insert into public.organizations(id,name) values('b1212121-1212-4212-8212-121212121212','Consent A'),('b1313131-1313-4313-8313-131313131313','Consent B');
+insert into public.organization_members values('b1212121-1212-4212-8212-121212121212','a1212121-1212-4212-8212-121212121212','admin'),('b1212121-1212-4212-8212-121212121212','a1313131-1313-4313-8313-131313131313','attendant'),('b1313131-1313-4313-8313-131313131313','a1313131-1313-4313-8313-131313131313','admin');
+insert into public.contact_lists(id,organization_id,name) values('c1212121-1212-4212-8212-121212121212','b1212121-1212-4212-8212-121212121212','Lista completa'),('c1313131-1313-4313-8313-131313131313','b1313131-1313-4313-8313-131313131313','Lista outra empresa');
+insert into public.contacts(organization_id,name,phone) select 'b1212121-1212-4212-8212-121212121212','Lead '||n,'+9991212'||lpad(n::text,5,'0') from generate_series(1,105) n;
+insert into public.contact_list_members(organization_id,list_id,contact_id) select organization_id,'c1212121-1212-4212-8212-121212121212',id from public.contacts where organization_id='b1212121-1212-4212-8212-121212121212';
+insert into public.contact_consents(organization_id,contact_id,source,evidence,granted_at,revoked_at) select organization_id,id,'Formulário','Cadastro com aceite registrado',now()-interval '2 days',case when phone='+999121200003' then now()-interval '1 day' end from public.contacts where phone in ('+999121200001','+999121200003');
+insert into public.opt_outs(organization_id,contact_id,reason) select organization_id,id,'Pedido de saída' from public.contacts where phone='+999121200002';
+set local role authenticated;select set_config('request.jwt.claim.sub','a1212121-1212-4212-8212-121212121212',true);
+do $$begin
+ begin perform public.confirm_list_consent('b1212121-1212-4212-8212-121212121212','c1212121-1212-4212-8212-121212121212',gen_random_uuid(),false,'Formulário','Campanha com aceite de WhatsApp');raise exception 'missing confirmation accepted';exception when raise_exception then if sqlerrm='missing confirmation accepted' then raise;end if;end;
+ begin perform public.confirm_list_consent('b1313131-1313-4313-8313-131313131313','c1313131-1313-4313-8313-131313131313',gen_random_uuid(),true,'Formulário','Campanha com aceite de WhatsApp');raise exception 'cross org accepted';exception when raise_exception then if sqlerrm='cross org accepted' then raise;end if;end;
+end$$;
+select set_config('consent.result',public.confirm_list_consent('b1212121-1212-4212-8212-121212121212','c1212121-1212-4212-8212-121212121212','d1212121-1212-4212-8212-121212121212',true,'Formulário imobiliário','Campanha dezembro; formulário com aceite de WhatsApp')::text,true);
+select pg_temp.check_list_consent((current_setting('consent.result')::jsonb @> '{"total":105,"registered":102,"already_authorized":1,"excluded":2}'),'full list beyond first page, excludes optout and revoked');
+select pg_temp.check_list_consent((public.confirm_list_consent('b1212121-1212-4212-8212-121212121212','c1212121-1212-4212-8212-121212121212','d1212121-1212-4212-8212-121212121212',true,'Formulário imobiliário','Campanha dezembro; formulário com aceite de WhatsApp')->>'repeated')::boolean,'idempotent retry');
+select pg_temp.check_list_consent((select count(*)=103 from public.contact_consents where organization_id='b1212121-1212-4212-8212-121212121212' and revoked_at is null),'no duplicate consents');
+select pg_temp.check_list_consent((select count(*)=102 from public.contact_consents where source='Formulário imobiliário' and recorded_by=auth.uid() and evidence like 'Campanha dezembro%'),'audit source evidence actor');
+select pg_temp.check_list_consent((select count(*)=1 from public.audit_logs where action='consent.list.confirmed'),'single audit for retry');
+select set_config('consent.import',public.import_authorized_contact_list('b1212121-1212-4212-8212-121212121212','Importação autorizada','[{"name":"Novo","phone":"+999121299991"},{"name":"Descadastrado","phone":"+999121200002"}]','d1414141-1414-4414-8414-141414141414','leads.csv','Formulário','Campanha com aceite de WhatsApp',true)::text,true);
+select pg_temp.check_list_consent((current_setting('consent.import')::jsonb->'consent') @> '{"registered":1,"excluded":1,"total":2}','atomic import and consent preserve optout');
+select pg_temp.check_list_consent((select count(*)=1 from public.opt_outs where organization_id='b1212121-1212-4212-8212-121212121212'),'optout never deleted');
+do $$begin
+ begin perform public.import_authorized_contact_list('b1212121-1212-4212-8212-121212121212','Deve reverter','[{"name":"Inválido","phone":"+999121299992"}]',gen_random_uuid(),'leads.csv','Formulário','',true);raise exception 'missing evidence accepted';exception when raise_exception then if sqlerrm='missing evidence accepted' then raise;end if;end;
+end$$;
+select pg_temp.check_list_consent(not exists(select 1 from public.contacts where phone='+999121299992') and not exists(select 1 from public.contact_lists where name='Deve reverter'),'failed attestation rolls back complete import');
+reset role;
+insert into public.contacts(organization_id,name,phone) values('b1212121-1212-4212-8212-121212121212','Ainda não autorizado','+999121299993');
+insert into public.contact_list_members(organization_id,list_id,contact_id) select organization_id,'c1212121-1212-4212-8212-121212121212',id from public.contacts where phone='+999121299993';
+set local role authenticated;
+select public.import_authorized_contact_list('b1212121-1212-4212-8212-121212121212','Lista completa','[{"name":"Atualização","phone":"+999121299994"}]','d1515151-1515-4515-8515-151515151515','update.csv','Novo formulário','Atualização com aceite do WhatsApp',true,'c1212121-1212-4212-8212-121212121212',false);
+select pg_temp.check_list_consent(not exists(select 1 from public.contact_consents cc join public.contacts c on c.id=cc.contact_id where c.phone='+999121299993'),'update confirms only uploaded subset');
+select pg_temp.check_list_consent((select count(*)=1 from public.contact_consents cc join public.contacts c on c.id=cc.contact_id where c.phone='+999121299994'),'updated file authorization persists');
+select set_config('request.jwt.claim.sub','a1313131-1313-4313-8313-131313131313',true);
+do $$begin
+ begin perform public.confirm_list_consent('b1212121-1212-4212-8212-121212121212','c1212121-1212-4212-8212-121212121212',gen_random_uuid(),true,'Formulário','Campanha com aceite de WhatsApp');raise exception 'attendant accepted';exception when raise_exception then if sqlerrm='attendant accepted' then raise;end if;end;
+end$$;
+reset role;
+select pg_temp.check_list_consent(not exists(select 1 from public.message_queue where organization_id='b1212121-1212-4212-8212-121212121212') and not exists(select 1 from public.campaigns where organization_id='b1212121-1212-4212-8212-121212121212'),'attestation never activates campaigns');
+rollback;
