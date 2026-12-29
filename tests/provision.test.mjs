@@ -29,7 +29,7 @@ test("plano nao utiliza credenciais nem faz requisicoes", async () => {
   const api = fakeApi([]);
   const result = await provisionSupabase({ fetchImpl: api.fetchImpl });
   assert.equal(result.mode, "plan");
-  assert.equal(result.tables, 32);
+  assert.equal(result.tables, 33);
   assert.equal(api.calls.length, 0);
 });
 test("recusa chave administrativa ausente antes de qualquer rede", async () => {
@@ -109,12 +109,12 @@ test("resultado incerto nao e repetido automaticamente", async () => {
   assert.equal(api.calls.length, 3);
   assert.equal(api.calls.filter((c) => c.body?.read_only === false).length, 1);
 });
-test("sucesso exige validar as 32 tabelas e o RLS no destino fixo", async () => {
+test("sucesso exige validar as 33 tabelas e o RLS no destino fixo", async () => {
   const api = fakeApi([
     project,
     [{ existing: null }],
     [{ resultado: "ok" }],
-    [{ tables: 32, protected: 32 }],
+    [{ tables: 33, protected: 33 }],
   ]);
   const result = await provisionSupabase({
     apply: true,
@@ -137,7 +137,7 @@ test("nao anuncia sucesso com RLS incompleto", async () => {
     project,
     [{ existing: null }],
     [{ resultado: "ok" }],
-    [{ tables: 32, protected: 31 }],
+    [{ tables: 33, protected: 31 }],
   ]);
   await assert.rejects(
     provisionSupabase({
@@ -169,7 +169,7 @@ test("credencial administrativa privada tem precedencia e nunca usa chave VITE",
 });
 
 test("verificacao de banco existente usa somente leituras e nao envia parametros a API beta", async () => {
-  const api = fakeApi([project, [{ tables: 32, protected: 32 }]]);
+  const api = fakeApi([project, [{ tables: 33, protected: 33 }]]);
   const result = await provisionSupabase({
     verify: true,
     token: "unit-test-only",

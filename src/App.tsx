@@ -222,7 +222,18 @@ export default function App() {
       : location.pathname.startsWith(n.to),
   );
   return (
-    <div className={"app " + (collapsed ? "sidebar-collapsed" : "")}>
+    <div
+      className={
+        "app " +
+        (collapsed ? "sidebar-collapsed " : "") +
+        (location.pathname === "/conversas"
+          ? "chat-route " +
+            (new URLSearchParams(location.search).has("conversa")
+              ? "chat-conversation-open"
+              : "")
+          : "")
+      }
+    >
       <div
         className={"mobile-scrim " + (mobile ? "visible" : "")}
         onClick={() => setMobile(false)}
@@ -449,7 +460,13 @@ export default function App() {
             </Link>
           </div>
         )}
-        <main className="content" key={org ?? "setup"}>
+        <main
+          className={
+            "content" +
+            (location.pathname === "/conversas" ? " chat-content" : "")
+          }
+          key={org ?? "setup"}
+        >
           <Suspense fallback={<Loading />}>
             <Routes>
               <Route path="/" element={<Dashboard org={org} />} />

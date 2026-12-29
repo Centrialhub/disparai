@@ -12,6 +12,7 @@ async function backend(
   empty = false,
   humanReplies = false,
   campaignsEnabled = false,
+  chatFeatures = false,
 ) {
   const userData = {
     id: user,
@@ -99,6 +100,7 @@ async function backend(
         direction: "inbound",
         sender_type: "contact",
         type: "text",
+        external_id: "wamid.fixture.incoming",
         status: "received",
         content: { text: { body: "Preciso de ajuda" } },
       }),
@@ -174,6 +176,15 @@ async function backend(
           Object.assign(userData.user_metadata, req.postDataJSON().data);
         return route.fulfill({ json: userData });
       }
+      if (path.startsWith("/storage/v1/object/chat-media/")) {
+        expect(path).toContain(org + "/conversations/");
+        expect(req.method()).toBe("POST");
+        expect(req.headers().authorization).toBe("Bearer e2e-access-token");
+        calls.push({ name: "storage.chat.upload", body: { path } });
+        return route.fulfill({
+          json: { Id: "chat-upload-fixture", Key: path },
+        });
+      }
       if (path.startsWith("/storage/v1/object/media/")) {
         expect(path).toContain(org + "/campaigns/");
         expect(req.method()).toBe("POST");
@@ -199,12 +210,37 @@ async function backend(
               outbound_enabled: false,
               campaigns_enabled: campaignsEnabled,
               human_replies_enabled: humanReplies,
+              chat_media_version: chatFeatures ? 1 : 0,
               webhook_configured: false,
               graph_version_configured: false,
               openai_configured: false,
               webhook_url: "https://example.test/webhook",
             },
           });
+        if (body.action === "chat.media.prepare") {
+          expect(chatFeatures).toBe(true);
+          expect(body.storage_path).toContain(
+            org + "/conversations/" + conversation + "/",
+          );
+          return route.fulfill({
+            json: {
+              id: "77777777-7777-4777-8777-777777777777",
+              kind: "document",
+              filename: body.filename,
+            },
+          });
+        }
+        if (body.action === "chat.media.read") {
+          expect(chatFeatures).toBe(true);
+          return route.fulfill({
+            body: Buffer.from("%PDF-1.7 fixture"),
+            contentType: "application/octet-stream",
+            headers: {
+              "X-Media-Type": "application/pdf",
+              "Access-Control-Expose-Headers": "X-Media-Type",
+            },
+          });
+        }
         if (body.action === "campaign.preview_existing") {
           const campaign = tables.campaigns.find(
             (c) => c.id === body.campaign_id,
@@ -389,6 +425,57 @@ async function backend(
             );
           }
           return route.fulfill({ json: null });
+        }
+        if (name === "chat_capabilities")
+          return route.fulfill({
+            json: {
+              version: 1,
+              media: chatFeatures,
+              replies: chatFeatures,
+              reactions: chatFeatures,
+            },
+          });
+        if (name === "mark_conversation_read") {
+          const c = tables.conversations.find(
+            (c) => c.id === body.conversation,
+          );
+          if (c) c.unread_count = 0;
+          return route.fulfill({ json: null });
+        }
+        if (name === "enqueue_chat_message") {
+          expect(chatFeatures).toBe(true);
+          const id = crypto.randomUUID();
+          const kind =
+            body.reaction_emoji !== null
+              ? "reaction"
+              : body.asset
+                ? "document"
+                : "text";
+          tables.messages.push(
+            row({
+              id,
+              conversation_id: body.conversation,
+              direction: "outbound",
+              sender_type: "human",
+              type: kind,
+              status: "pending",
+              content: {
+                text: body.text_body,
+                ...(body.asset
+                  ? {
+                      chat_media: {
+                        asset_id: body.asset,
+                        filename: "proposta.pdf",
+                      },
+                    }
+                  : {}),
+                ...(body.reply_to
+                  ? { context: { local_id: body.reply_to } }
+                  : {}),
+              },
+            }),
+          );
+          return route.fulfill({ json: id });
         }
         if (name === "enqueue_reply") {
           const id = crypto.randomUUID();
@@ -850,6 +937,9 @@ test("assumir atendimento pausa IA e salva observação sem enviar mensagem", as
     page.getByRole("button", { name: "Enviar resposta", exact: true }),
   ).toBeDisabled();
   await page
+    .getByRole("button", { name: "Detalhes do contato", exact: true })
+    .click();
+  await page
     .getByLabel("Nova observação")
     .fill("Contato em atendimento humano.");
   await page
@@ -1238,7 +1328,6 @@ test("chat permite resposta manual com campanhas bloqueadas e impede envio fora 
     Date.now() - 25 * 3600000,
   ).toISOString();
   await page.reload();
-  await page.getByRole("button", { name: /Contato autorizado/ }).click();
   await expect(field).toBeDisabled();
   await expect(page.getByText(/Janela de 24 horas encerrada/)).toBeVisible();
 });
@@ -2392,4 +2481,353 @@ test("visão geral mostra indisponibilidade sem inventar zeros quando uma contag
   await expect(page.locator(".dispatch-hero .highlight-number")).toHaveText(
     "—",
   );
+});
+
+test("chat mobile abre uma conversa em tela inteira, preserva rascunhos separados e insere emojis sem enviar", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(page, "admin", false, true);
+  tables.conversations[0].control = "human";
+  tables.conversations[0].assigned_to = user;
+  const secondContact = "88888888-8888-4888-8888-888888888888";
+  const secondConversation = "99999999-9999-4999-8999-999999999999";
+  tables.contacts.push({
+    ...tables.contacts[0],
+    id: secondContact,
+    name: "Outro atendimento",
+    phone: "+5511888888888",
+  });
+  tables.conversations.push({
+    ...tables.conversations[0],
+    id: secondConversation,
+    contact_id: secondContact,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/conversas");
+  await expect(page.getByRole("heading", { name: "Conversas" })).toBeVisible();
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  const field = page.getByLabel("Resposta ao cliente");
+  await expect(field).toBeEnabled();
+  await expect(page.locator(".chat-conversation-list")).toBeHidden();
+  await expect(page.locator(".topbar")).toBeHidden();
+  await field.fill("Olá ");
+  await page.getByRole("button", { name: "Abrir emojis" }).click();
+  await page
+    .getByRole("button", { name: "Inserir sorriso", exact: true })
+    .click();
+  await expect(field).toHaveValue("Olá 😊");
+  await field.press("Shift+Enter");
+  await field.pressSequentially("Tudo bem?");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.entries(localStorage).some(
+          ([key, value]) =>
+            key.startsWith("disparai:chat-draft:") &&
+            value.includes("Tudo bem?"),
+        ),
+      ),
+    )
+    .toBe(true);
+  await page.reload();
+  await expect(field).toHaveValue("Olá 😊\nTudo bem?");
+  await page.getByRole("button", { name: "Voltar para conversas" }).click();
+  await page.getByRole("button", { name: /Outro atendimento/ }).click();
+  await expect(field).toHaveValue("");
+  await field.fill("Rascunho da outra conversa");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.entries(localStorage).some(
+          ([key, value]) =>
+            key.startsWith("disparai:chat-draft:") &&
+            value.includes("Rascunho da outra conversa"),
+        ),
+      ),
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Voltar para conversas" }).click();
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  await expect(field).toHaveValue("Olá 😊\nTudo bem?");
+  const layout = await page.evaluate(() => ({
+    width: innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    composerBottom: document
+      .querySelector(".chat-message-composer")!
+      .getBoundingClientRect().bottom,
+    height: innerHeight,
+  }));
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width);
+  expect(layout.composerBottom).toBeLessThanOrEqual(layout.height);
+  expect(
+    calls.filter((c) =>
+      ["enqueue_reply", "enqueue_chat_message", "campaign.prepare"].includes(
+        c.name,
+      ),
+    ),
+  ).toHaveLength(0);
+  await page.screenshot({
+    path: "/workspace/scratch/chat-mobile.png",
+    fullPage: true,
+  });
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  expect(calls.filter((c) => c.name === "enqueue_reply")).toHaveLength(1);
+  expect(calls.find((c) => c.name === "enqueue_reply")?.body.text_body).toBe(
+    "Olá 😊\nTudo bem?",
+  );
+});
+
+test("chat prepara documento privado, responde com contexto nativo e exige envio explícito", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(
+    page,
+    "admin",
+    false,
+    true,
+    false,
+    true,
+  );
+  tables.conversations[0].control = "human";
+  tables.conversations[0].assigned_to = user;
+  await page.goto("/conversas");
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  await page.locator(".chat-bubble").first().hover();
+  await page.getByRole("button", { name: "Responder esta mensagem" }).click();
+  await expect(page.locator(".chat-reply-preview")).toContainText(
+    "Preciso de ajuda",
+  );
+  await page.getByLabel("Selecionar anexo da conversa").setInputFiles({
+    name: "proposta.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.7 fixture"),
+  });
+  await expect(page.locator(".chat-attachment-preview")).toContainText(
+    "proposta.pdf",
+  );
+  expect(
+    calls.filter(
+      (c) =>
+        c.name === "storage.chat.upload" || c.name === "enqueue_chat_message",
+    ),
+  ).toHaveLength(0);
+  await page.getByLabel("Resposta ao cliente").fill("Segue a proposta.");
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(page.getByLabel("Resposta ao cliente")).toHaveValue("");
+  expect(calls.filter((c) => c.name === "storage.chat.upload")).toHaveLength(1);
+  expect(calls.filter((c) => c.name === "chat.media.prepare")).toHaveLength(1);
+  expect(calls.filter((c) => c.name === "enqueue_chat_message")).toHaveLength(
+    1,
+  );
+  expect(
+    calls.find((c) => c.name === "enqueue_chat_message")?.body,
+  ).toMatchObject({
+    org,
+    conversation,
+    asset: "77777777-7777-4777-8777-777777777777",
+    reply_to: tables.messages[0].id,
+    text_body: "Segue a proposta.",
+    reaction_emoji: null,
+  });
+  await page.getByRole("button", { name: /proposta.pdf/ }).click();
+  const download = page.locator(".chat-message-media a");
+  await expect(download).toHaveAttribute("download", "proposta.pdf");
+  await expect(download).toHaveAttribute("href", /^blob:/);
+  expect(
+    calls.some(
+      (c) => c.name === "campaign.prepare" || c.name === "enqueue_reply",
+    ),
+  ).toBe(false);
+  await page.screenshot({
+    path: "/workspace/scratch/chat-desktop.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Ativar tema escuro" }).click();
+  await page.screenshot({
+    path: "/workspace/scratch/chat-dark.png",
+    fullPage: true,
+  });
+});
+
+test("chat mantém o rascunho após falha e bloqueia anexos inválidos antes do upload", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(
+    page,
+    "admin",
+    false,
+    true,
+    false,
+    true,
+  );
+  tables.conversations[0].control = "human";
+  tables.conversations[0].assigned_to = user;
+  await page.goto("/conversas");
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  await page.getByLabel("Selecionar anexo da conversa").setInputFiles({
+    name: "pagina.html",
+    mimeType: "text/html",
+    buffer: Buffer.from("<html>"),
+  });
+  await expect(
+    page.getByText(
+      "Use JPG, PNG, PDF, Office, TXT, MP3, OGG/Opus, M4A ou MP4.",
+    ),
+  ).toBeVisible();
+  expect(calls.some((c) => c.name === "storage.chat.upload")).toBe(false);
+  await page.route("**/rest/v1/rpc/enqueue_chat_message", (route) =>
+    route.fulfill({
+      status: 409,
+      json: { message: "Conversa assumida por outro atendente." },
+    }),
+  );
+  const field = page.getByLabel("Resposta ao cliente");
+  await field.fill("Não perder este rascunho");
+  await page
+    .getByRole("button", { name: "Enviar resposta", exact: true })
+    .click();
+  await expect(
+    page.getByText("Conversa assumida por outro atendente."),
+  ).toBeVisible();
+  await expect(field).toHaveValue("Não perder este rascunho");
+  await expect(
+    page.getByRole("button", { name: "Enviar resposta", exact: true }),
+  ).toBeEnabled();
+});
+
+test("chat envia reação nativa somente ao clicar e informa permissão de microfone negada", async ({
+  page,
+}) => {
+  const { tables, calls } = await backend(
+    page,
+    "admin",
+    false,
+    true,
+    false,
+    true,
+  );
+  tables.conversations[0].control = "human";
+  tables.conversations[0].assigned_to = user;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: () => Promise.reject(new Error("Permissão do microfone negada.")),
+    });
+  });
+  await page.goto("/conversas");
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  await page.locator(".chat-bubble").first().hover();
+  await page.getByRole("button", { name: "Reagir à mensagem" }).click();
+  expect(calls.filter((c) => c.name === "enqueue_chat_message")).toHaveLength(
+    0,
+  );
+  await page
+    .locator(".chat-reaction-picker")
+    .getByRole("button", { name: "👍", exact: true })
+    .click();
+  await expect
+    .poll(() => calls.filter((c) => c.name === "enqueue_chat_message").length)
+    .toBe(1);
+  expect(
+    calls.find((c) => c.name === "enqueue_chat_message")?.body,
+  ).toMatchObject({
+    conversation,
+    reply_to: tables.messages[0].id,
+    reaction_emoji: "👍",
+    asset: null,
+  });
+  await page.getByRole("button", { name: "Gravar áudio" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Permissão do microfone negada.",
+  );
+  await page.getByRole("button", { name: "Cancelar gravação" }).click();
+  await expect(page.getByLabel("Resposta ao cliente")).toBeEnabled();
+  expect(
+    calls.some(
+      (c) => c.name === "storage.chat.upload" || c.name === "campaign.prepare",
+    ),
+  ).toBe(false);
+});
+
+test("chat grava voz em MP3, permite ouvir antes de enviar e encerra o microfone ao cancelar", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const { tables, calls } = await backend(
+    page,
+    "admin",
+    false,
+    true,
+    false,
+    true,
+  );
+  tables.conversations[0].control = "human";
+  tables.conversations[0].assigned_to = user;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () => {
+        const ctx = new AudioContext();
+        const source = ctx.createConstantSource();
+        source.offset.value = 0;
+        const destination = ctx.createMediaStreamDestination();
+        source.connect(destination);
+        source.start();
+        for (const track of destination.stream.getTracks()) {
+          const stop = track.stop.bind(track);
+          let stopped = false;
+          track.stop = () => {
+            if (stopped) return;
+            stopped = true;
+            stop();
+            void ctx.close().catch(() => {});
+            sessionStorage.setItem("chat-test-track-stopped", "yes");
+          };
+        }
+        return destination.stream;
+      },
+    });
+  });
+  await page.goto("/conversas");
+  await page.getByRole("button", { name: /Contato autorizado/ }).click();
+  await page.getByRole("button", { name: "Gravar áudio" }).click();
+  await expect(
+    page.getByRole("region", { name: "Gravador de áudio" }),
+  ).toContainText("0:01");
+  await page.getByRole("button", { name: "Concluir gravação" }).click();
+  await expect(page.locator(".chat-attachment-preview")).toContainText(
+    /audio-.*\.mp3/,
+  );
+  await expect(page.locator(".chat-attachment-preview audio")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() => sessionStorage.getItem("chat-test-track-stopped")),
+    )
+    .toBe("yes");
+  expect(
+    calls.some(
+      (c) =>
+        c.name === "storage.chat.upload" || c.name === "enqueue_chat_message",
+    ),
+  ).toBe(false);
+  await page.getByRole("button", { name: "Remover anexo" }).click();
+  await page.getByRole("button", { name: "Gravar áudio" }).click();
+  await expect(
+    page.getByRole("button", { name: "Concluir gravação" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Cancelar gravação" }).click();
+  await expect(page.getByLabel("Resposta ao cliente")).toBeEnabled();
+  await expect(page.locator(".chat-attachment-preview")).toHaveCount(0);
+  expect(errors).toEqual([]);
+  expect(
+    calls.some(
+      (c) =>
+        c.name === "storage.chat.upload" || c.name === "enqueue_chat_message",
+    ),
+  ).toBe(false);
 });

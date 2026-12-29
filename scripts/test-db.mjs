@@ -676,6 +676,16 @@ try {
     "autorização da campanha: 1.005 destinatários, seleção parcial, declaração explícita, revogação, repetição e isolamento",
     () => {},
   );
+  await admin.query(
+    readFileSync(
+      new URL("../supabase/tests/chat_experience.sql", import.meta.url),
+      "utf8",
+    ),
+  );
+  ok(
+    "chat: mídia privada, resposta nativa, reação, idempotência, janela de atendimento e isolamento",
+    () => {},
+  );
   const mergeOrg = randomUUID(),
     mergeList = randomUUID(),
     mergeRequest = randomUUID();

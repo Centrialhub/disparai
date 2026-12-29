@@ -35,9 +35,9 @@ const metadata = await query(
   "select (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r')::int tables,(select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relrowsecurity)::int protected,(select count(*) from supabase_migrations.schema_migrations)::int migrations,has_table_privilege('authenticated','net.http_request_queue','select') net_queue_exposed,has_table_privilege('authenticated','vault.decrypted_secrets','select') vault_exposed",
 );
 if (
-  metadata[0].tables !== 31 ||
-  metadata[0].protected !== 31 ||
-  metadata[0].migrations < 11
+  metadata[0].tables !== 33 ||
+  metadata[0].protected !== 33 ||
+  metadata[0].migrations < 24
 )
   throw new Error("Schema operacional incompleto.");
 if (metadata[0].vault_exposed)

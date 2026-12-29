@@ -1,3 +1,4 @@
+import { chatOutgoingPayload } from "../_shared/chat-media.ts";
 import {
   database,
   env,
@@ -6,7 +7,7 @@ import {
   SafeError,
 } from "../_shared/runtime.ts";
 import { campaignVariables } from "../_shared/media.ts";
-import { templatePayload, textPayload } from "../_shared/messaging.ts";
+import { templatePayload } from "../_shared/messaging.ts";
 import { generate } from "../_shared/ai.ts";
 export async function handler(request: Request) {
   if (request.method !== "POST") return new Response(null, { status: 405 });
@@ -22,6 +23,7 @@ export async function handler(request: Request) {
   if (body?.mode === "health")
     return Response.json({
       healthy: true,
+      chat_media_version: 1,
       outbound_enabled: outboundEnabled,
       human_replies_enabled: humanRepliesEnabled,
       campaigns_enabled: campaignsEnabled,
@@ -72,7 +74,15 @@ export async function handler(request: Request) {
                   ),
                   job.to,
                 )
-              : textPayload(job.to, job.content.text);
+              : await chatOutgoingPayload(
+                  db,
+                  job.organization_id,
+                  job.connection_id,
+                  job.phone_number_id,
+                  job.to,
+                  job.content,
+                  job.conversation_id,
+                );
           if (
             !(await rpc(db, "delivery_ready", {
               kind,

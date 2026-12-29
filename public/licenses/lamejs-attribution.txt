@@ -1,0 +1,5 @@
+MP3 recording encoder: @breezystack/lamejs 1.2.7
+Copyright Alex Zhukov and project contributors. LGPL-3.0.
+Unmodified package: https://www.npmjs.com/package/@breezystack/lamejs/v/1.2.7
+Source and license: https://github.com/shijinyu/lamejs
+The encoder is delivered as a separate browser worker bundle.

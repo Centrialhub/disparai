@@ -1,3 +1,4 @@
+import { prepareChatMedia, readChatMedia } from "../_shared/chat-media.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 import { z } from "npm:zod@4.6.7";
 import {
@@ -71,6 +72,7 @@ export async function handler(request: Request) {
           read_only: env("EVOLUTION_READ_ONLY") !== "false",
         },
         credential_management: "backend_only",
+        chat_media_version: 1,
         outbound_enabled: env("OUTBOUND_ENABLED") === "true",
         campaigns_enabled:
           env("OUTBOUND_ENABLED") === "true" ||
@@ -88,6 +90,39 @@ export async function handler(request: Request) {
         })),
         connections: data ?? [],
         webhook_url: `${env("SUPABASE_URL")}/functions/v1/whatsapp-webhook?organization_id=${org}`,
+      });
+    }
+    if (action === "chat.media.prepare") {
+      const data = z
+        .object({
+          conversation_id: uuid,
+          storage_path: z.string().max(240),
+          filename: z.string().min(1).max(180),
+        })
+        .parse(input);
+      return respond(
+        await prepareChatMedia(
+          db,
+          org,
+          data.conversation_id,
+          data.storage_path,
+          data.filename,
+          member.user.id,
+        ),
+      );
+    }
+    if (action === "chat.media.read") {
+      const data = await readChatMedia(db, org, uuid.parse(input.message_id));
+      return new Response(data.bytes, {
+        headers: {
+          ...c.headers,
+          "Content-Type": "application/octet-stream",
+          "X-Media-Type": data.mime,
+          "Access-Control-Expose-Headers": "X-Media-Type",
+          "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(data.filename)}`,
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "private, no-store",
+        },
       });
     }
     if (!["admin", "supervisor"].includes(member.role))
