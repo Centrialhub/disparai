@@ -1,3 +1,4 @@
+import { BRAND } from "../lib/brand";
 import { CompanySettings } from "../components/CompanySettings";
 import { useState } from "react";
 import {
@@ -68,7 +69,7 @@ export function Settings({
             ) : (
               <ol className="instruction-list">
                 <li>
-                  Crie um novo projeto Supabase exclusivo para o Dispare360°.
+                  Crie um novo projeto Supabase exclusivo para o {BRAND.name}.
                 </li>
                 <li>
                   Aplique as migrations da pasta{" "}

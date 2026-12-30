@@ -1,3 +1,4 @@
+import { brandedNotice } from "./brand";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { toast } from "sonner";
@@ -154,5 +155,5 @@ export function notifyError(e: unknown) {
           typeof e.message === "string"
         ? e.message
         : "Não foi possível concluir a operação.";
-  toast.error(message);
+  toast.error(brandedNotice(message));
 }

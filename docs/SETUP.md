@@ -4,7 +4,7 @@ O projeto atual já está instalado: consulte [Estado da instalação](DEPLOYMEN
 
 ## 1. Projeto Supabase independente
 
-1. Crie um novo projeto chamado Disparai. Não reutilize o banco da CentrialHub.
+1. Preserve o nome técnico `DISPARAI` no Supabase (o produto se chama Dispare360°). Não reutilize o banco da CentrialHub.
 2. Guarde a senha do banco e as chaves nos gerenciadores seguros dos serviços. Não cole segredos no chat, no Git ou em variáveis VITE_.
 3. Instale a CLI oficial Supabase e autentique-se como proprietário. Vincule **apenas** o projeto novo:
 

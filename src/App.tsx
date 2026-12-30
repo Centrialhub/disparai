@@ -1,3 +1,5 @@
+import { BRAND, applyPageBrand } from "./lib/brand";
+import { ProductLoading } from "./components/ProductLoading";
 import { BrandLogo } from "./components/BrandLogo";
 import {
   lazy,
@@ -132,6 +134,17 @@ export default function App() {
   );
   const [globalSearch, setGlobalSearch] = useState("");
   const location = useLocation();
+  useEffect(() => {
+    if (configured && !session && location.pathname !== "/recuperar-senha")
+      return;
+    const page =
+      location.pathname === "/recuperar-senha"
+        ? "Nova senha"
+        : location.pathname === "/campanhas/nova"
+          ? "Nova campanha"
+          : nav.find((n) => n.to === location.pathname)?.label;
+    applyPageBrand(page);
+  }, [location.pathname, session]);
   const authUser = useRef<string | null>(null);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -208,12 +221,7 @@ export default function App() {
     setMobile(false);
     setGlobalSearch("");
   }, [location.pathname]);
-  if (loading)
-    return (
-      <div className="app-loading">
-        <Loading />
-      </div>
-    );
+  if (loading) return <ProductLoading />;
   if (location.pathname === "/recuperar-senha") return <ResetPassword />;
   if (configured && !session) return <Auth />;
   const current = nav.find((n) =>
@@ -239,9 +247,14 @@ export default function App() {
         onClick={() => setMobile(false)}
       />
       <aside className={"sidebar " + (mobile ? "mobile-open" : "")}>
-        <Link to="/" className="brand" aria-label="Dispare360° — Visão geral">
+        <Link
+          to="/"
+          className="brand"
+          aria-label={`${BRAND.name} — Visão geral`}
+        >
           <BrandLogo />
         </Link>
+        <p className="brand-slogan">{BRAND.slogan}</p>
         <div className="workspace-selector">
           <span className="workspace-icon">
             {orgs
@@ -365,7 +378,7 @@ export default function App() {
               <Search size={16} />
               <input
                 aria-label="Buscar área"
-                placeholder="Buscar no Dispare360°..."
+                placeholder={`Buscar no ${BRAND.name}...`}
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
               />
@@ -500,9 +513,11 @@ export default function App() {
           </Suspense>
         </main>
         <footer className="app-footer">
-          <span>© {new Date().getFullYear()} Dispare360° · IntegraLabs</span>
           <span>
-            <span className="green-dot" /> Conexões que fazem a diferença.
+            © {new Date().getFullYear()} {BRAND.name} · IntegraLabs
+          </span>
+          <span>
+            <span className="green-dot" /> {BRAND.slogan}
           </span>
         </footer>
       </div>

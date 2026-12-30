@@ -1,22 +1,13 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 @custom-variant dark (&:where(.dark, .dark *));
 :root {
-  font-family: Inter, system-ui, sans-serif;
-  color: #253342;
-  background: #f7f9fb;
+  font-family: var(--font-sans);
+  color: var(--text);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --bg: #f7f9fb;
-  --surface: #fff;
-  --surface-hover: #f7f9fb;
-  --border: #e7ebef;
-  --text: #253342;
-  --muted: #7b8795;
-  --green: #119575;
-  --green-soft: #edf8f3;
-  --sidebar: #122a3c;
-  --shadow: 0 3px 12px #20383903;
   font-size: 13px;
 }
 * {
@@ -62,7 +53,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #44c5a780;
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 h1,
@@ -135,14 +126,6 @@ code {
   overflow-wrap: anywhere;
 }
 .dark {
-  --bg: #101b25;
-  --surface: #172632;
-  --surface-hover: #1c2e3c;
-  --border: #2b3b48;
-  --text: #e0e8ef;
-  --muted: #99a8b5;
-  --green: #53c4a3;
-  --green-soft: #183e37;
   color: var(--text);
   background: var(--bg);
 }
@@ -584,13 +567,13 @@ code {
   max-width: 100%;
 }
 .btn-primary {
-  background: #159574;
+  background: var(--color-action);
   color: white;
-  border-color: #159574;
+  border-color: var(--color-action);
   box-shadow: 0 2px 3px #0d6e4a0c;
 }
 .btn-primary:hover {
-  background: #0e8063;
+  background: var(--color-action-hover);
 }
 .btn-outline {
   background: var(--surface);
@@ -1552,7 +1535,7 @@ tbody tr:hover {
   font-size: 8px;
 }
 .whatsapp-bubble {
-  background: #fff;
+  background: var(--brand-white);
   border: 1px solid #e4e8df;
   padding: 13px 13px 9px;
   border-radius: 0 8px 8px;
@@ -2572,7 +2555,7 @@ tbody tr:hover {
   cursor: pointer;
 }
 .conversation-item.active {
-  background: var(--green-light, #e6f5ef);
+  background: var(--green-light, var(--green-soft));
   color: #123e31;
 }
 .conversation-item span {
@@ -2604,7 +2587,7 @@ tbody tr:hover {
 }
 .chat-message.outbound {
   align-self: flex-end;
-  background: var(--green-light, #e6f5ef);
+  background: var(--green-light, var(--green-soft));
   color: #123e31;
 }
 .chat-message small {
@@ -2812,11 +2795,8 @@ tbody tr:hover {
 /* Operational visual refresh: preserve the brand, increase legibility and hierarchy. */
 :root {
   font-size: 15px;
-  --muted: #647586;
 }
-.dark {
-  --muted: #adbdc9;
-}
+
 h1 {
   font-size: 31px;
   letter-spacing: -1.1px;
@@ -3066,7 +3046,7 @@ a.depth-card:hover {
   box-shadow: inset 0 1px 0 #ffffff24;
 }
 .dispatch-hero {
-  color: #fff;
+  color: var(--brand-white);
   background:
     radial-gradient(ellipse at 80% 0%, #54e7a343, transparent 65%),
     linear-gradient(130deg, #0b7864, #115943 85%);
@@ -3138,7 +3118,7 @@ a.depth-card:hover {
   font-size: 22px;
   font-weight: 600;
   display: block;
-  color: #fff;
+  color: var(--brand-white);
   margin-top: 5px;
 }
 .hero-state-dot {
@@ -3192,8 +3172,8 @@ a.depth-card:hover {
   box-shadow: inset 0 1px 0 #ffffff50;
 }
 .tone-emerald {
-  --tone: #128568;
-  --tone-soft: #e6f7ed;
+  --tone: var(--green);
+  --tone-soft: var(--green-soft);
 }
 .tone-amber {
   --tone: #a57412;
@@ -3441,7 +3421,7 @@ a.depth-card:hover {
   display: block;
   height: 100%;
   border-radius: 5px;
-  background: linear-gradient(90deg, #119575, #53c4a3);
+  background: linear-gradient(90deg, var(--green), #53c4a3);
 }
 .campaign-delivery-caption {
   display: flex;
@@ -3592,8 +3572,12 @@ a.depth-card:hover {
     inset 0 1px 0 #ffffff06;
 }
 .dark .metric-icon {
-  background: color-mix(in srgb, var(--tone-soft, #e6f7ed) 10%, var(--surface));
-  color: color-mix(in srgb, var(--tone, #128568) 75%, white);
+  background: color-mix(
+    in srgb,
+    var(--tone-soft, var(--green-soft)) 10%,
+    var(--surface)
+  );
+  color: color-mix(in srgb, var(--tone, var(--green)) 75%, white);
 }
 .dark .attention-highlight.needs-attention {
   border-color: #804654;
@@ -4001,7 +3985,7 @@ a.depth-card:hover {
   font-size: 9px;
 }
 .chat-conversation-meta > strong {
-  color: #fff;
+  color: var(--brand-white);
   background: #179674;
   border-radius: 10px;
   font-weight: 500;
@@ -4181,14 +4165,14 @@ a.depth-card:hover {
   border: 1px solid #dce6df;
   box-shadow: 0 2px 4px #244c3710;
   border-radius: 2px 13px 13px;
-  background: #fff;
+  background: var(--brand-white);
   color: #253b35;
   margin: 0 auto 8px 0;
 }
 .chat-bubble.outbound {
   margin: 0 0 8px auto;
-  background: #dcf4e6;
-  border-color: #cee9da;
+  background: var(--color-chat-outgoing);
+  border-color: var(--color-chat-border);
   border-radius: 13px 2px 13px 13px;
 }
 .chat-bubble > p {
@@ -4378,15 +4362,15 @@ a.depth-card:hover {
   min-width: 42px;
   border: 0;
   border-radius: 50%;
-  background: #159575;
-  color: #fff;
+  background: var(--color-action);
+  color: var(--brand-white);
   display: grid;
   place-items: center;
   margin: 0 0 1px 4px;
   box-shadow: 0 3px 8px #15957520;
 }
 .chat-send-button:hover {
-  background: #108265;
+  background: var(--color-action-hover);
 }
 .chat-composer-hint {
   display: flex;
@@ -5093,218 +5077,4 @@ a.depth-card:hover {
   background: #00000005;
   border-radius: 8px;
   margin-bottom: 10px;
-}
-
-/* Dispare360°: the luminous green belongs to the brand, not every surface. */
-:root {
-  --brand-accent: #4df000;
-  --sidebar: #0c1016;
-  --bg: #f6f7f9;
-  --surface-hover: #f5f6f8;
-  --border: #e4e7ec;
-  --text: #252d38;
-  --muted: #687380;
-  --green: #167353;
-  --green-soft: #eef5f0;
-  color: var(--text);
-  background: var(--bg);
-}
-.dark {
-  --bg: #101318;
-  --surface: #191e25;
-  --surface-hover: #222831;
-  --border: #303741;
-  --text: #e9edf2;
-  --muted: #a5aebc;
-  --green: #86bca0;
-  --green-soft: #23382d;
-}
-.sidebar {
-  background: linear-gradient(180deg, #0b0e13, #12171e);
-  color: #aab3bf;
-  border-right: 1px solid #ffffff09;
-  padding-top: 20px;
-}
-.brand {
-  padding: 0 4px;
-  width: 100%;
-  letter-spacing: normal;
-}
-.brand-logo {
-  display: block;
-  width: 100%;
-  line-height: 0;
-}
-.brand-wordmark {
-  display: block;
-  width: 100%;
-  max-width: 235px;
-  height: auto;
-  object-fit: contain;
-}
-.brand-compact {
-  display: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  clip-path: inset(2% round 24%);
-}
-.sidebar .workspace-selector {
-  margin-top: 21px;
-}
-.workspace-selector,
-.workspace-icon {
-  color: #d7dde6;
-}
-.workspace-copy b {
-  color: #e3e7ed;
-}
-.workspace-copy small,
-.nav-label {
-  color: #8c98a5;
-}
-.workspace-selector select {
-  background: #1d242d;
-}
-.sidebar nav > a {
-  color: #b4bdc9;
-}
-.sidebar nav > a.active {
-  background: #252e29;
-  color: #f1f6f3;
-  box-shadow: inset 0 0 0 1px #ffffff0a;
-}
-.sidebar nav > a.active::before {
-  background: var(--brand-accent);
-  height: 19px;
-  top: 12px;
-  width: 2px;
-}
-.sidebar nav > a.active svg {
-  color: #a8c7b2;
-}
-.official-card {
-  background: #191f26;
-  border-color: #ffffff0c;
-}
-.official-card > span {
-  color: #abbcb0;
-}
-.official-card p {
-  color: #dbe2e9;
-}
-.official-card a {
-  color: #aeb8c5;
-}
-.btn-primary {
-  background: #176f52;
-  border-color: #176f52;
-  box-shadow: 0 3px 7px #18271e0a;
-}
-.btn-primary:hover {
-  background: #125c44;
-  border-color: #125c44;
-}
-.dark .btn-primary {
-  background: #326e51;
-  border-color: #326e51;
-}
-.dark .btn-primary:hover {
-  background: #3c7a5b;
-}
-.operations-dashboard .page-head .btn-primary {
-  box-shadow: 0 5px 12px #18271e12;
-}
-.dispatch-hero {
-  background:
-    radial-gradient(ellipse at top right, #8db59712, transparent 65%),
-    linear-gradient(130deg, #171e26, #10151c);
-  border-color: #2c3740;
-  box-shadow:
-    0 16px 35px #10151c1a,
-    inset 0 1px 0 #ffffff14;
-}
-.dispatch-hero .operation-kicker {
-  color: #b0c3b5;
-}
-.dispatch-hero .highlight-label {
-  color: #e5ece7;
-}
-.dispatch-hero .highlight-description {
-  color: #b2beb8;
-}
-.hero-mini-stats > div,
-.hero-link {
-  color: #c2cdc5;
-}
-.hero-state-dot {
-  background: #a3c5ab;
-  box-shadow: none;
-}
-.dispatch-hero-grid {
-  opacity: 0.05;
-}
-.auth-story {
-  background:
-    radial-gradient(ellipse at bottom right, #28413230, transparent 65%),
-    #0c1016;
-}
-.auth-story > .brand {
-  max-width: 300px;
-}
-.auth-story .brand-wordmark {
-  max-width: 300px;
-}
-.auth-story h1 {
-  color: #f2f4f7;
-}
-.auth-story p,
-.auth-features {
-  color: #b2bdc8;
-}
-.auth-story > .pill {
-  background: #222c26;
-  color: #bdcfbf;
-}
-.dark .inbox-experience {
-  --chat-wall: #141b1a;
-}
-.dark .chat-bubble {
-  background: #25302e;
-  border-color: #35403d;
-}
-.dark .chat-bubble.outbound {
-  background: #254135;
-  border-color: #305040;
-}
-.dark .chat-security-note {
-  background: #232e29;
-  color: #a3b7aa;
-}
-@media (min-width: 761px) {
-  .sidebar-collapsed .brand {
-    padding: 0;
-    justify-content: center;
-  }
-  .sidebar-collapsed .brand-logo {
-    width: 40px;
-  }
-  .sidebar-collapsed .brand-wordmark {
-    display: none;
-  }
-  .sidebar-collapsed .brand-compact {
-    display: block;
-  }
-}
-@media (max-width: 760px) {
-  .auth-story {
-    padding: 20px 30px;
-  }
-  .auth-story > .brand {
-    max-width: 230px;
-    margin: 0 auto;
-  }
-  .sidebar .brand {
-    padding: 0 4px;
-  }
 }

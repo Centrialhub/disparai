@@ -1,3 +1,4 @@
+import { BRAND } from "../lib/brand";
 import {
   CampaignConsentDialog,
   campaignConsentLabel,
@@ -194,7 +195,7 @@ export function Campaigns({ org }: { org: string | null }) {
           }
         }}
         title="Ativar campanha salva"
-        description="Esta confirmação acontece dentro do DisparAI."
+        description={`Esta confirmação acontece dentro do ${BRAND.name}.`}
       >
         {activation && (
           <>

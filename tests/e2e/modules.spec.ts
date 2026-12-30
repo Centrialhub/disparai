@@ -3061,18 +3061,16 @@ test("resposta manual sai pelo caminho imediato após persistir, sem esperar cro
   await expect(field).toHaveValue("Próxima resposta em digitação");
 });
 
-test("identidade Dispare360 mantém logo legível, menu compacto e superfícies discretas em desktop, escuro e mobile", async ({
+test("identidade Dispare360 mantém identificação legível, menu compacto e superfícies discretas em desktop, escuro e mobile", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { calls } = await backend(page);
   await page.goto("/");
-  await expect(page).toHaveTitle("Dispare360° · IntegraLabs");
-  const logo = page.locator(".sidebar .brand-wordmark");
+  await expect(page).toHaveTitle("Visão geral · Dispare360°");
+  const logo = page.locator(".sidebar .brand-logo");
   await expect(logo).toBeVisible();
-  await expect
-    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(0);
+  await expect(logo).toContainText("Dispare360°");
   await expect(page.locator(".dispatch-hero")).toBeVisible();
   await expect(page.locator(".page-head .btn-primary")).toBeVisible();
   const layout = await page.evaluate(() => ({
@@ -3089,15 +3087,17 @@ test("identidade Dispare360 mantém logo legível, menu compacto e superfícies 
     hero: getComputedStyle(document.querySelector(".dispatch-hero")!)
       .backgroundImage,
   }));
-  expect(visual.button).toBe("rgb(23, 111, 82)");
-  expect(visual.hero).toContain("rgb(23, 30, 38)");
+  expect(visual.button).toBe("rgb(22, 179, 100)");
+  expect(visual.hero).toBe("none");
   await page.screenshot({
     path: "/workspace/scratch/dispare-brand-desktop.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "Recolher menu" }).click();
-  await expect(logo).toBeHidden();
-  await expect(page.locator(".sidebar .brand-compact")).toBeVisible();
+  await expect(page.locator(".sidebar .brand-fallback-full")).toBeHidden();
+  await expect(page.locator(".sidebar .brand-fallback-compact")).toHaveText(
+    "Di360°",
+  );
   await page.getByRole("button", { name: "Expandir menu" }).click();
   await expect(logo).toBeVisible();
   await logo.scrollIntoViewIfNeeded();
@@ -3132,3 +3132,69 @@ test("identidade Dispare360 mantém logo legível, menu compacto e superfícies 
     ),
   ).toBe(false);
 });
+
+for (const viewport of [
+  { label: "desktop", width: 1440, height: 900 },
+  { label: "mobile", width: 390, height: 844 },
+]) {
+  test(`marca oficial em todas as páginas existentes — ${viewport.label}`, async ({
+    page,
+  }) => {
+    const { calls } = await backend(page);
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const routes = [
+      "/",
+      "/campanhas",
+      "/campanhas/nova",
+      "/contatos",
+      "/conversas",
+      "/numeros",
+      "/templates",
+      "/agentes",
+      "/conhecimento",
+      "/automacoes",
+      "/relatorios",
+      "/integracoes",
+      "/configuracoes",
+    ];
+    for (const path of routes) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      await expect(page).toHaveTitle(/ · Dispare360°$/);
+      expect(await page.locator("body").innerText()).not.toMatch(
+        /\bDisparAI\b/i,
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      const primaries = page.locator("main .btn-primary:visible");
+      if (await primaries.count()) {
+        const colors = await primaries.first().evaluate((e) => ({
+          background: getComputedStyle(e).backgroundColor,
+          text: getComputedStyle(e).color,
+        }));
+        expect(colors.background).toBe("rgb(22, 179, 100)");
+        expect(colors.text).toBe("rgb(5, 46, 24)");
+      }
+    }
+    await page.goto("/integracoes");
+    await page.screenshot({
+      path: `/workspace/scratch/official-brand-${viewport.label}.png`,
+      fullPage: true,
+    });
+    expect(
+      calls.some((c) =>
+        [
+          "enqueue_reply",
+          "enqueue_chat_message",
+          "chat.dispatch",
+          "campaign.submit",
+          "campaign.prepare",
+        ].includes(c.name),
+      ),
+    ).toBe(false);
+  });
+}

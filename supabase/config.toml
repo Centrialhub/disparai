@@ -19,3 +19,25 @@ verify_jwt = false
 [functions.integration-admin]
 verify_jwt = false
 # Server-to-server only: dedicated private provisioning token, no browser origins.
+
+# BEGIN BRANDED_EMAIL_TEMPLATES
+# Local template content only; no production publication or email delivery.
+[auth.email.template.confirmation]
+subject = "Confirme seu acesso · Dispare360°"
+content_path = "./supabase/templates/confirmation.html"
+[auth.email.template.recovery]
+subject = "Recupere seu acesso · Dispare360°"
+content_path = "./supabase/templates/recovery.html"
+[auth.email.template.invite]
+subject = "Você recebeu um convite · Dispare360°"
+content_path = "./supabase/templates/invite.html"
+[auth.email.template.magic_link]
+subject = "Seu link de acesso · Dispare360°"
+content_path = "./supabase/templates/magic_link.html"
+[auth.email.template.email_change]
+subject = "Confirme a alteração de e-mail · Dispare360°"
+content_path = "./supabase/templates/email_change.html"
+[auth.email.template.reauthentication]
+subject = "Confirme sua identidade · Dispare360°"
+content_path = "./supabase/templates/reauthentication.html"
+# END BRANDED_EMAIL_TEMPLATES

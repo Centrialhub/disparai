@@ -1,4 +1,4 @@
-# Evolution 2.3.7 no DisparAI
+# Evolution 2.3.7 no Dispare360°
 
 A instalação em `https://whatsapppro-evolution-api.5mkeje.easypanel.host` respondeu HTTP 200 à consulta pública GET `/`, com versão 2.3.7. O contrato foi revisado na tag oficial 2.3.7; não exige atualizar a Evolution.
 

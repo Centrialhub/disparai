@@ -12,7 +12,7 @@ O backend `meta.draft` exige administrador da empresa, não lê nem grava creden
 
 ## Ativação e webhooks
 
-Salvar um cadastro não registra o número na Meta, não comprova o webhook e não autoriza disparos. O estado Aguardando validação é real e persistente. Credenciais de provedores continuam exclusivamente no backend. Depois do provisionamento e da validação Meta, ainda é necessário configurar e verificar o webhook de retorno dedicado ao DisparAI. Os callbacks da CentrialHub e as instâncias Evolution existentes não são modificados.
+Salvar um cadastro não registra o número na Meta, não comprova o webhook e não autoriza disparos. O estado Aguardando validação é real e persistente. Credenciais de provedores continuam exclusivamente no backend. Depois do provisionamento e da validação Meta, ainda é necessário configurar e verificar o webhook de retorno dedicado ao Dispare360°. Os callbacks da CentrialHub e as instâncias Evolution existentes não são modificados.
 
 ## Verificação
 

@@ -1,5 +1,6 @@
+import { BRAND, applyPageBrand } from "../lib/brand";
 import { BrandLogo } from "../components/BrandLogo";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { notifyError } from "../lib/data";
@@ -9,6 +10,15 @@ import { toast } from "sonner";
 export function Auth() {
   const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    applyPageBrand(
+      mode === "signup"
+        ? "Criar conta"
+        : mode === "reset"
+          ? "Recuperar acesso"
+          : "Entrar",
+    );
+  }, [mode]);
   return (
     <main className="auth-page">
       <div className="auth-story">
@@ -16,15 +26,8 @@ export function Auth() {
           <BrandLogo />
         </div>
         <span className="pill">POR INTEGRALABS</span>
-        <h1>
-          Boas conversas.
-          <br />
-          Grandes possibilidades.
-        </h1>
-        <p>
-          Campanhas oficiais, atendimento próximo e inteligência para conectar
-          sua empresa às pessoas certas.
-        </p>
+        <h1>{BRAND.slogan}</h1>
+        <p>{BRAND.positioning}</p>
         <div className="auth-features">
           <span>
             <ShieldCheck size={18} /> WhatsApp oficial
@@ -36,7 +39,9 @@ export function Auth() {
         <div className="story-lines" />
       </div>
       <section className="auth-form">
-        <span className="eyebrow">BEM-VINDO AO DISPARE360°</span>
+        <span className="eyebrow">
+          BEM-VINDO AO {BRAND.name.toLocaleUpperCase("pt-BR")}
+        </span>
         <h2>
           {mode === "signup"
             ? "Crie seu acesso"
@@ -136,7 +141,7 @@ export function Auth() {
           </Button>
         )}
         <small className="auth-footer">
-          Dispare360° © {new Date().getFullYear()} · Uma solução IntegraLabs
+          {BRAND.name} © {new Date().getFullYear()} · Uma solução IntegraLabs
         </small>
       </section>
     </main>

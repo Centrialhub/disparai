@@ -1,3 +1,4 @@
+import { BRAND } from "../lib/brand";
 import { useEffect, useState } from "react";
 import { Panel, Field } from "./common";
 import { Button } from "./ui/button";
@@ -100,7 +101,7 @@ export function IntegrationSettings({ org }: { org: string | null }) {
             />
           </Field>
           <small>
-            Use um aplicativo Meta dedicado ao DisparAI e assine o campo
+            Use um aplicativo Meta dedicado ao {BRAND.name} e assine o campo
             messages. Preserve os callbacks utilizados pela CentrialHub e pela
             Evolution.
           </small>

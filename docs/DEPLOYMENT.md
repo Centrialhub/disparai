@@ -1,4 +1,4 @@
-# Instalação atual do DisparAI
+# Instalação atual do Dispare360°
 
 Projeto Supabase independente: `benxvkkscvnouuosdtyx` / DISPARAI. Frontend: https://disparai-iota.vercel.app/.
 
