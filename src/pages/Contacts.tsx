@@ -158,7 +158,7 @@ export function Contacts({ org }: { org: string | null }) {
                   disabled={!filtered.length}
                   onClick={() =>
                     downloadCsv(
-                      "contatos-disparai.csv",
+                      "contatos-dispare360.csv",
                       filtered.map((r) => ({
                         nome: r.name,
                         telefone: r.phone,

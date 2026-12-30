@@ -1,3 +1,4 @@
+import { BrandLogo } from "./components/BrandLogo";
 import {
   lazy,
   Suspense,
@@ -27,7 +28,6 @@ import {
   BarChart3,
   PlugZap,
   Settings,
-  MessageSquare,
   ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
@@ -239,13 +239,8 @@ export default function App() {
         onClick={() => setMobile(false)}
       />
       <aside className={"sidebar " + (mobile ? "mobile-open" : "")}>
-        <Link to="/" className="brand">
-          <span className="brand-mark">
-            <MessageSquare size={23} />
-          </span>
-          <span className="brand-word">
-            disparai<span className="brand-dot">.</span>
-          </span>
+        <Link to="/" className="brand" aria-label="Dispare360° — Visão geral">
+          <BrandLogo />
         </Link>
         <div className="workspace-selector">
           <span className="workspace-icon">
@@ -322,6 +317,8 @@ export default function App() {
           </div>
           <button
             className="sidebar-collapse"
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            aria-expanded={!collapsed}
             onClick={() => setCollapsed(!collapsed)}
           >
             {collapsed ? (
@@ -368,7 +365,7 @@ export default function App() {
               <Search size={16} />
               <input
                 aria-label="Buscar área"
-                placeholder="Buscar no Disparai..."
+                placeholder="Buscar no Dispare360°..."
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
               />
@@ -503,7 +500,7 @@ export default function App() {
           </Suspense>
         </main>
         <footer className="app-footer">
-          <span>© {new Date().getFullYear()} Disparai · IntegraLabs</span>
+          <span>© {new Date().getFullYear()} Dispare360° · IntegraLabs</span>
           <span>
             <span className="green-dot" /> Conexões que fazem a diferença.
           </span>

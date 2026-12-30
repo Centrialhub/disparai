@@ -1,6 +1,9 @@
 {
   "rewrites": [
-    { "source": "/((?!assets/|licenses/).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!assets/|licenses/|brand/).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {

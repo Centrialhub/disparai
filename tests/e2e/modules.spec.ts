@@ -3060,3 +3060,75 @@ test("resposta manual sai pelo caminho imediato após persistir, sem esperar cro
   release();
   await expect(field).toHaveValue("Próxima resposta em digitação");
 });
+
+test("identidade Dispare360 mantém logo legível, menu compacto e superfícies discretas em desktop, escuro e mobile", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { calls } = await backend(page);
+  await page.goto("/");
+  await expect(page).toHaveTitle("Dispare360° · IntegraLabs");
+  const logo = page.locator(".sidebar .brand-wordmark");
+  await expect(logo).toBeVisible();
+  await expect
+    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(page.locator(".dispatch-hero")).toBeVisible();
+  await expect(page.locator(".page-head .btn-primary")).toBeVisible();
+  const layout = await page.evaluate(() => ({
+    sidebarRight: document.querySelector(".sidebar")!.getBoundingClientRect()
+      .right,
+    mainLeft: document.querySelector(".app-main")!.getBoundingClientRect().left,
+  }));
+  expect(layout.mainLeft).toBeGreaterThanOrEqual(layout.sidebarRight - 1);
+  const visual = await page.evaluate(() => ({
+    sidebar: getComputedStyle(document.querySelector(".sidebar")!)
+      .backgroundImage,
+    button: getComputedStyle(document.querySelector(".page-head .btn-primary")!)
+      .backgroundColor,
+    hero: getComputedStyle(document.querySelector(".dispatch-hero")!)
+      .backgroundImage,
+  }));
+  expect(visual.button).toBe("rgb(23, 111, 82)");
+  expect(visual.hero).toContain("rgb(23, 30, 38)");
+  await page.screenshot({
+    path: "/workspace/scratch/dispare-brand-desktop.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Recolher menu" }).click();
+  await expect(logo).toBeHidden();
+  await expect(page.locator(".sidebar .brand-compact")).toBeVisible();
+  await page.getByRole("button", { name: "Expandir menu" }).click();
+  await expect(logo).toBeVisible();
+  await logo.scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Ativar tema escuro" }).click();
+  await page.screenshot({
+    path: "/workspace/scratch/dispare-brand-dark.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Abrir menu" }).click();
+  await expect(logo).toBeVisible();
+  await logo.scrollIntoViewIfNeeded();
+  const bounds = await logo.boundingBox();
+  expect(bounds!.width).toBeLessThan(260);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "/workspace/scratch/dispare-brand-mobile.png",
+    fullPage: true,
+  });
+  expect(
+    calls.some((c) =>
+      [
+        "enqueue_reply",
+        "chat.dispatch",
+        "campaign.submit",
+        "campaign.prepare",
+      ].includes(c.name),
+    ),
+  ).toBe(false);
+});

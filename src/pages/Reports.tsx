@@ -90,7 +90,7 @@ export function Reports({ org }: { org: string | null }) {
               disabled={!data}
               onClick={() =>
                 data &&
-                downloadCsv("relatorio-disparai.csv", [
+                downloadCsv("relatorio-dispare360.csv", [
                   {
                     inicio: since,
                     fim: until,

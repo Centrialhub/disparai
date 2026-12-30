@@ -81,7 +81,9 @@ test("login, criação de empresa e cadastro de contato usam as operações aute
     "Empresa de teste",
   );
   await expect(
-    page.getByText("Crie um novo projeto Supabase exclusivo para o Disparai."),
+    page.getByText(
+      "Crie um novo projeto Supabase exclusivo para o Dispare360°.",
+    ),
   ).toHaveCount(0);
   await page.getByRole("link", { name: "Contatos", exact: true }).click();
   await page.getByRole("button", { name: "Novo contato", exact: true }).click();
@@ -119,4 +121,32 @@ test("cadastro usa o domínio atual no link de confirmação", async ({
   await expect(
     page.getByText("Confira seu e-mail para continuar."),
   ).toBeVisible();
+});
+
+test("entrada apresenta identidade Dispare360 e logo carregada no celular", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Entrar na plataforma" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("BEM-VINDO AO DISPARE360°", { exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveTitle("Dispare360° · IntegraLabs");
+  const logo = page.getByRole("img", { name: "Dispare360°", exact: true });
+  await expect(logo).toBeVisible();
+  await expect
+    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "/workspace/scratch/dispare-brand-login.png",
+    fullPage: true,
+  });
 });

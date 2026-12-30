@@ -92,7 +92,7 @@ export function CompanySettings({ org }: { org: string | null }) {
       <Panel title="Equipe e permissões">
         <div className="settings-body">
           <p className="muted">
-            Peça à pessoa para cadastrar-se no Disparai. Depois, adicione seu
+            Peça à pessoa para cadastrar-se no Dispare360°. Depois, adicione seu
             e-mail para conceder acesso somente a esta empresa.
           </p>
           <form

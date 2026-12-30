@@ -68,7 +68,7 @@ export function Settings({
             ) : (
               <ol className="instruction-list">
                 <li>
-                  Crie um novo projeto Supabase exclusivo para o Disparai.
+                  Crie um novo projeto Supabase exclusivo para o Dispare360°.
                 </li>
                 <li>
                   Aplique as migrations da pasta{" "}

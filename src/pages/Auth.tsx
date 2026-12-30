@@ -1,5 +1,6 @@
+import { BrandLogo } from "../components/BrandLogo";
 import { useState } from "react";
-import { ArrowRight, MessageSquare, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { notifyError } from "../lib/data";
 import { Field, Submit, formValues } from "../components/common";
@@ -12,10 +13,7 @@ export function Auth() {
     <main className="auth-page">
       <div className="auth-story">
         <div className="brand">
-          <span className="brand-mark">
-            <MessageSquare />
-          </span>
-          disparai<span className="brand-dot">.</span>
+          <BrandLogo />
         </div>
         <span className="pill">POR INTEGRALABS</span>
         <h1>
@@ -38,7 +36,7 @@ export function Auth() {
         <div className="story-lines" />
       </div>
       <section className="auth-form">
-        <span className="eyebrow">BEM-VINDO AO DISPARAI</span>
+        <span className="eyebrow">BEM-VINDO AO DISPARE360°</span>
         <h2>
           {mode === "signup"
             ? "Crie seu acesso"
@@ -138,7 +136,7 @@ export function Auth() {
           </Button>
         )}
         <small className="auth-footer">
-          Disparai © {new Date().getFullYear()} · Uma solução IntegraLabs
+          Dispare360° © {new Date().getFullYear()} · Uma solução IntegraLabs
         </small>
       </section>
     </main>

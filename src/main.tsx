@@ -13,7 +13,7 @@ import { initializeSupabase } from "./lib/supabase";
 const root = ReactDOM.createRoot(document.getElementById("root")!);
 root.render(
   <div className="app-loading" role="status">
-    Conectando ao Disparai…
+    Conectando ao Dispare360°…
   </div>,
 );
 void initializeSupabase()
