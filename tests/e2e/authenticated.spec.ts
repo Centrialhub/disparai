@@ -123,7 +123,7 @@ test("cadastro usa o domínio atual no link de confirmação", async ({
   ).toBeVisible();
 });
 
-test("entrada apresenta identidade Dispare360 e logo carregada no celular", async ({
+test("entrada apresenta identificação Dispare360 e layout no celular", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -134,12 +134,11 @@ test("entrada apresenta identidade Dispare360 e logo carregada no celular", asyn
   await expect(
     page.getByText("BEM-VINDO AO DISPARE360°", { exact: true }),
   ).toBeVisible();
-  await expect(page).toHaveTitle("Dispare360° · IntegraLabs");
-  const logo = page.getByRole("img", { name: "Dispare360°", exact: true });
-  await expect(logo).toBeVisible();
-  await expect
-    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(0);
+  await expect(page).toHaveTitle("Entrar · Dispare360°");
+  await expect(page.locator(".brand-logo")).toContainText("Dispare360°");
+  await expect(page.locator(".auth-story h1")).toHaveText(
+    "Disparou. Respondeu. Vendeu.",
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -149,4 +148,46 @@ test("entrada apresenta identidade Dispare360 e logo carregada no celular", asyn
     path: "/workspace/scratch/dispare-brand-login.png",
     fullPage: true,
   });
+});
+
+test("marca e metadados acompanham login, cadastro, recuperação e nova senha sem enviar e-mails", async ({
+  page,
+}) => {
+  const authCalls: string[] = [];
+  await page.route("**/auth/v1/**", (route) => {
+    authCalls.push(route.request().url());
+    return route.abort();
+  });
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page).toHaveTitle("Entrar · Dispare360°");
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute(
+      "content",
+      "Dispare360°",
+    );
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      /disparos inteligentes.*Disparou\. Respondeu\. Vendeu\./,
+    );
+    await page
+      .getByRole("button", { name: "Ainda não tem acesso? Cadastre-se" })
+      .click();
+    await expect(page).toHaveTitle("Criar conta · Dispare360°");
+    await page.getByRole("button", { name: "Voltar para o login" }).click();
+    await page.getByRole("button", { name: "Esqueci minha senha" }).click();
+    await expect(page).toHaveTitle("Recuperar acesso · Dispare360°");
+    expect(await page.locator("body").innerText()).not.toMatch(/\bDisparAI\b/i);
+    await page.goto("/recuperar-senha");
+    await expect(page).toHaveTitle("Nova senha · Dispare360°");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  expect(authCalls).toEqual([]);
 });

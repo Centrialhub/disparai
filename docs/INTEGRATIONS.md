@@ -2,7 +2,7 @@
 
 ## Meta Cloud API
 
-Cadastre App Secret, token de verificação e versão Graph exclusivamente pelo [provisionamento administrativo no backend](BACKEND-CREDENTIALS.md). O painel Integrações mostra apenas o estado da configuração. O backend criptografa esses dados por empresa. Use um aplicativo Meta dedicado ao DisparAI ou uma assinatura adicional autorizada, sem substituir callbacks usados pela CentrialHub/Evolution. Copie a URL de callback exibida, confirme-a nesse aplicativo Meta e assine o campo `messages`. O handshake verifica o token e os POSTs verificam a assinatura HMAC do corpo bruto antes de persistir eventos.
+Cadastre App Secret, token de verificação e versão Graph exclusivamente pelo [provisionamento administrativo no backend](BACKEND-CREDENTIALS.md). O painel Integrações mostra apenas o estado da configuração. O backend criptografa esses dados por empresa. Use um aplicativo Meta dedicado ao Dispare360° ou uma assinatura adicional autorizada, sem substituir callbacks usados pela CentrialHub/Evolution. Copie a URL de callback exibida, confirme-a nesse aplicativo Meta e assine o campo `messages`. O handshake verifica o token e os POSTs verificam a assinatura HMAC do corpo bruto antes de persistir eventos.
 
 Provisione o Access Token pelo backend, por empresa/número. Em Meus números, conecte Meta Cloud somente com nome, WABA ID e Phone Number ID. O backend consulta a relação WABA/número e os dados comerciais retornados pela Meta. Isso não registra ou migra um número e não altera uma instância Evolution. Um número já vinculado a Evolution deve usar a configuração Meta da conexão existente.
 

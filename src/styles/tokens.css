@@ -1,0 +1,84 @@
+/* Canonical UI tokens. Original logo pixels are never recolored by these values. */
+:root {
+  /* Brand primitives are injected from src/brand/identity.json by Vite. */
+  --font-sans: Inter, system-ui, sans-serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --color-canvas: #f6f7f9;
+  --color-surface: var(--brand-white);
+  --color-surface-hover: #f1f3f5;
+  --color-border: #e3e7ec;
+  --color-text: #252d38;
+  --color-muted: #626f7e;
+  --color-accent-ink: #087e43;
+  --color-accent-soft: #edf8f1;
+  --color-action: var(--brand-support);
+  --color-action-hover: #139d57;
+  --color-on-action: #052e18;
+  --color-focus: color-mix(in srgb, var(--brand-support) 50%, transparent);
+  --color-nav: var(--brand-graphite);
+  --color-nav-text: #b6bfcb;
+  --color-nav-muted: #929eac;
+  --color-nav-active: #26332c;
+  --color-feature: #181e25;
+  --color-feature-text: #edf2ef;
+  --color-feature-muted: #b4c0ba;
+  --color-feature-border: #303b44;
+  --color-success: #148147;
+  --color-success-soft: #edf8f1;
+  --color-danger: #b8404b;
+  --color-danger-soft: #fff0f1;
+  --color-warning: #9b6a16;
+  --color-warning-soft: #fff7e5;
+  --color-info: #3273b4;
+  --color-info-soft: #edf4ff;
+  --color-chat-wall: #f0f4f1;
+  --color-chat-incoming: var(--brand-white);
+  --color-chat-outgoing: #dff1e6;
+  --color-chat-border: #cde5d7;
+  --shadow-card: 0 4px 18px #10131806;
+  --shadow-popover: 0 12px 32px #1013181a;
+  --shadow-action: 0 3px 8px #1013180c;
+  /* Compatibility aliases preserve component APIs while consolidating values. */
+  --bg: var(--color-canvas);
+  --surface: var(--color-surface);
+  --surface-hover: var(--color-surface-hover);
+  --border: var(--color-border);
+  --text: var(--color-text);
+  --muted: var(--color-muted);
+  --green: var(--color-accent-ink);
+  --green-soft: var(--color-accent-soft);
+  --sidebar: var(--color-nav);
+  --shadow: var(--shadow-card);
+  --brand-accent: var(--brand-support);
+}
+.dark {
+  --color-canvas: var(--brand-graphite);
+  --color-surface: #191e25;
+  --color-surface-hover: #232a33;
+  --color-border: #303943;
+  --color-text: #e9edf2;
+  --color-muted: #a8b2bf;
+  --color-accent-ink: #7ed5a6;
+  --color-accent-soft: #22382c;
+  --color-success: #7ed5a6;
+  --color-success-soft: #22382c;
+  --color-danger: #ee9ba4;
+  --color-danger-soft: #41242b;
+  --color-warning: #e6c478;
+  --color-warning-soft: #3a301e;
+  --color-info: #9dbff0;
+  --color-info-soft: #20314a;
+  --color-chat-wall: #151b1a;
+  --color-chat-incoming: #252e2b;
+  --color-chat-outgoing: #254135;
+  --color-chat-border: #35493e;
+}

@@ -1,4 +1,4 @@
-# Auditoria técnica e funcional do DisparAI
+# Auditoria técnica e funcional do Dispare360°
 
 O projeto existente foi preservado. As correções ampliam a aplicação React/Vite, o banco Supabase independente e as Edge Functions existentes. As suítes automatizadas não realizam envios; os testes reais pontuais autorizados são registrados em VALIDATION.md. Nenhuma instância Evolution existente foi modificada e a CentrialHub não foi acessada.
 
@@ -70,7 +70,7 @@ A instalação remota usa migrations incrementais `202612280003` a `202612280023
 
 ## Bloqueios antes da homologação de envios
 
-1. Configurar em **Integrações** um aplicativo Meta dedicado ao DisparAI (App Secret, token de verificação e versão Graph realmente suportada), sem substituir callbacks utilizados pela CentrialHub/Evolution.
+1. Configurar em **Integrações** um aplicativo Meta dedicado ao Dispare360° (App Secret, token de verificação e versão Graph realmente suportada), sem substituir callbacks utilizados pela CentrialHub/Evolution.
 2. Configurar o número e token Meta, confirmar registro/permissões e sincronizar template aprovado. Se usar Evolution, fornecer a URL/versão real e autorizar apenas as instâncias desejadas na allowlist do backend.
 3. Cadastrar contatos com consentimento verificável. A importação só registra autorizações quando o operador confirma explicitamente que elas já foram obtidas e informa origem e referência.
 4. Para IA, cadastrar a chave OpenAI e configurar modelo, tarifas atuais, orçamento, conhecimento confirmado e agente publicado.

@@ -1,0 +1,119 @@
+{
+  "product": "Dispare360°",
+  "compact": "Di360°",
+  "slogan": "Disparou. Respondeu. Vendeu.",
+  "visibleLegacyIssues": [],
+  "preservedInternalReferences": [
+    {
+      "file": "src/App.tsx",
+      "line": 133,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    },
+    {
+      "file": "src/App.tsx",
+      "line": 151,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    },
+    {
+      "file": "src/App.tsx",
+      "line": 207,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    },
+    {
+      "file": "src/App.tsx",
+      "line": 211,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    },
+    {
+      "file": "src/App.tsx",
+      "line": 279,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    },
+    {
+      "file": "src/lib/brand.ts",
+      "line": 17,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    },
+    {
+      "file": "src/pages/Inbox.tsx",
+      "line": 102,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    },
+    {
+      "file": "src/pages/Inbox.tsx",
+      "line": 112,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    },
+    {
+      "file": "src/pages/Inbox.tsx",
+      "line": 181,
+      "reason": "Identificador interno ou tradução de erro legado preservado"
+    }
+  ],
+  "logoStatus": "pending-originals",
+  "officialAssetsReady": false,
+  "assets": [
+    {
+      "path": "/brand/dispare360-full-official.jpg",
+      "present": false
+    },
+    {
+      "path": "/brand/di360-official.jpg",
+      "present": false
+    }
+  ],
+  "routes": [
+    "/",
+    "/contatos",
+    "/campanhas",
+    "/campanhas/nova",
+    "/numeros",
+    "/integracoes",
+    "/templates",
+    "/configuracoes",
+    "/conversas",
+    "/agentes",
+    "/conhecimento",
+    "/relatorios",
+    "/automacoes"
+  ],
+  "emails": [
+    {
+      "kind": "confirmation",
+      "branded": true,
+      "actionPreserved": true
+    },
+    {
+      "kind": "recovery",
+      "branded": true,
+      "actionPreserved": true
+    },
+    {
+      "kind": "invite",
+      "branded": true,
+      "actionPreserved": true
+    },
+    {
+      "kind": "magic_link",
+      "branded": true,
+      "actionPreserved": true
+    },
+    {
+      "kind": "email_change",
+      "branded": true,
+      "actionPreserved": true
+    },
+    {
+      "kind": "reauthentication",
+      "branded": true,
+      "actionPreserved": true
+    }
+  ],
+  "optionalSurfaces": {
+    "superAdmin": false,
+    "landingPage": false,
+    "pwaManifest": false
+  },
+  "networkRequests": 0,
+  "messagesSent": 0
+}

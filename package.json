@@ -20,13 +20,15 @@
     "test:edge": "deno test --allow-env --allow-read=tests/fixtures supabase/functions/gateway/index_test.ts supabase/functions/public-config/index_test.ts supabase/functions/operations/runtime_test.ts supabase/functions/operations/documents_test.ts supabase/functions/gateway/evolution_test.ts supabase/functions/integration-admin/index_test.ts supabase/functions/operations/media_test.ts supabase/functions/operations/chat_test.ts supabase/functions/operations/reply_dispatch_test.ts",
     "db:bundle": "node scripts/bundle-db.mjs",
     "supabase:setup": "node --use-env-proxy scripts/provision-supabase.mjs",
-    "test:provision": "node --test tests/provision.test.mjs tests/backend.test.mjs tests/production.test.mjs tests/evolution-setup.test.mjs tests/integration-provision.test.mjs tests/chat-deploy.test.mjs",
+    "test:provision": "node --test tests/provision.test.mjs tests/backend.test.mjs tests/production.test.mjs tests/evolution-setup.test.mjs tests/integration-provision.test.mjs tests/chat-deploy.test.mjs tests/brand-assets.test.mjs",
     "supabase:backend": "node --use-env-proxy scripts/configure-supabase-backend.mjs",
     "supabase:production": "node --use-env-proxy scripts/configure-production.mjs",
     "supabase:operations": "node --use-env-proxy scripts/deploy-operations.mjs",
     "audit:controls": "node scripts/audit-controls.mjs",
     "integrations:provision": "node --use-env-proxy scripts/provision-integrations.mjs",
-    "supabase:chat": "node --use-env-proxy scripts/deploy-chat.mjs"
+    "supabase:chat": "node --use-env-proxy scripts/deploy-chat.mjs",
+    "brand:audit": "node scripts/audit-brand.mjs",
+    "brand:emails": "node scripts/generate-brand-emails.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",

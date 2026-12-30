@@ -1,4 +1,8 @@
-# DisparAI · IntegraLabs
+# Dispare360°
+
+**Disparou. Respondeu. Vendeu.**
+
+Plataforma de disparos inteligentes e atendimento com inteligência artificial.
 
 Plataforma React, TypeScript e Vite com Supabase independente, campanhas oficiais, fila persistente, webhook Meta, Inbox e agentes OpenAI. O layout original foi preservado na auditoria técnica e funcional.
 
@@ -18,6 +22,7 @@ npm run test:db
 
 Configure as variáveis públicas para desenvolvimento. O build de produção desta instalação consegue carregar apenas URL e chave publicável do Supabase pela função `public-config`, sem chave administrativa no Git.
 
+- [Identidade oficial e regras de marca](docs/BRAND.md)
 - [Auditoria e correções por módulo](docs/AUDITORIA.md)
 - [Instalação e publicação atual](docs/DEPLOYMENT.md)
 - [Configuração das integrações](docs/INTEGRATIONS.md)
